@@ -167,6 +167,10 @@ async function run() {
   assert.equal(registered.json?.user?.coins, 250, 'new account receives welcome coins');
   record('register new account', `@${registered.json.user.username}`);
 
+  const memberForbidden = await request('GET', '/api/admin/stats');
+  assert.equal(memberForbidden.status, 403, 'member account cannot read admin stats');
+  record('admin route blocks non-admin');
+
   const friendRequest = await request('POST', '/api/friends/request', { userId: avaId });
   assert.equal(friendRequest.status, 201, `friend request should be created (got ${friendRequest.status}: ${friendRequest.text.slice(0, 140)})`);
   assert.equal(friendRequest.json?.state, 'requested');
@@ -234,9 +238,10 @@ async function run() {
   assert.ok(Array.isArray(library.json?.saved), 'library returns saved posts');
   record('library');
 
-  const forbidden = await request('GET', '/api/admin/stats');
-  assert.equal(forbidden.status, 403, 'non-admin cannot read admin stats');
-  record('admin route blocks non-admin');
+  const adminStats = await request('GET', '/api/admin/stats');
+  assert.equal(adminStats.status, 200, 'admin can read admin stats');
+  assert.ok(adminStats.json?.counts?.users >= 1, 'admin stats include member counts');
+  record('admin stats for admin account', `${adminStats.json.counts.users} users`);
 
   const logout = await request('POST', '/api/auth/logout');
   assert.equal(logout.status, 200);
