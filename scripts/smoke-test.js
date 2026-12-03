@@ -134,7 +134,7 @@ async function run() {
 
   const liked = await request('POST', `/api/posts/${postId}/like`);
   assert.equal(liked.status, 200);
-  assert.equal(liked.json?.liked, true, 'like toggles on');
+  assert.equal(liked.json?.post?.liked, true, 'like toggles on');
   record('like post');
 
   const comment = await request('POST', `/api/posts/${postId}/comments`, { content: 'Looks great!' });
