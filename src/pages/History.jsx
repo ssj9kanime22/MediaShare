@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Clock, History as HistoryIcon, Play, Trash2 } from 'lucide-react';
 import PostCard from '../components/PostCard.jsx';
+import { api } from '../lib/api.js';
 import { useFetch } from '../lib/useApi.js';
 import { Button, Card, EmptyState, Spinner, useToast } from '../components/ui.jsx';
 
@@ -35,7 +36,7 @@ export default function History() {
     if (!items.length) return;
     setClearing(true);
     try {
-      await history.request('/history', { method: 'DELETE' });
+      await api('/history', { method: 'DELETE' });
       toast.success('Watch history cleared.');
       history.reload();
     } catch (error) {
