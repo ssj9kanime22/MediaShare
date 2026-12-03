@@ -146,18 +146,44 @@ async function run() {
 
   const dashboard = await request('GET', '/api/dashboard');
   assert.equal(dashboard.status, 200);
-  const suggestion = dashboard.json?.suggestions?.[0];
-  assert.ok(suggestion?.id, 'dashboard suggests someone to add');
-  record('dashboard payload', `${dashboard.json?.suggestions?.length ?? 0} suggestions`);
+  assert.ok(dashboard.json?.stats, 'dashboard returns workspace stats');
+  record('dashboard payload', `${dashboard.json.stats.friends} friends, ${dashboard.json.stats.coins} coins`);
 
   const search = await request('GET', '/api/users/search?q=noah');
   assert.equal(search.status, 200);
-  const target = search.json?.users?.[0];
-  assert.ok(target?.id, 'search finds a user to send coins to');
-  const friendRequest = await request('POST', '/api/friends/request', { userId: suggestion.id });
-  assert.ok([200, 201].includes(friendRequest.status), `friend request should succeed (got ${friendRequest.status}: ${friendRequest.text.slice(0, 120)})`);
-  assert.ok(['requested', 'friends'].includes(friendRequest.json?.state), 'friend request returns a state');
-  record('friend request', `@${suggestion.username} → ${friendRequest.json.state}`);
+  assert.ok((search.json?.users || []).length > 0, 'search finds people');
+  record('user search', `${search.json.users.length} results`);
+
+  const avaId = login.json.user.id;
+  const registered = await request('POST', '/api/auth/register', {
+    username: 'smoketester',
+    email: 'smoke.tester@mediashare.test',
+    password: 'smoke12345',
+    displayName: 'Smoke Tester',
+  });
+  assert.equal(registered.status, 201, `registration should succeed (got ${registered.status}: ${registered.text.slice(0, 140)})`);
+  const newUserId = registered.json?.user?.id;
+  assert.ok(newUserId, 'registered user has an id');
+  assert.equal(registered.json?.user?.coins, 250, 'new account receives welcome coins');
+  record('register new account', `@${registered.json.user.username}`);
+
+  const friendRequest = await request('POST', '/api/friends/request', { userId: avaId });
+  assert.equal(friendRequest.status, 201, `friend request should be created (got ${friendRequest.status}: ${friendRequest.text.slice(0, 140)})`);
+  assert.equal(friendRequest.json?.state, 'requested');
+  record('friend request sent');
+
+  const relogin = await request('POST', '/api/auth/login', { email: 'demo@mediashare.app', password: 'demo1234' });
+  assert.equal(relogin.status, 200);
+  const friendList = await request('GET', '/api/friends');
+  assert.equal(friendList.status, 200);
+  const incoming = (friendList.json?.incoming || []).find((u) => u.id === newUserId);
+  assert.ok(incoming?.requestId, 'incoming request is visible to the recipient');
+  const accepted = await request('POST', '/api/friends/respond', { requestId: incoming.requestId, action: 'accept' });
+  assert.equal(accepted.status, 200);
+  assert.equal(accepted.json?.state, 'friends');
+  const afterAccept = await request('GET', '/api/friends');
+  assert.ok((afterAccept.json?.friends || []).some((u) => u.id === newUserId), 'accepted friend appears in the list');
+  record('friend request accepted', 'friendship stored');
 
   const wallet = await request('GET', '/api/wallet');
   assert.equal(wallet.status, 200);
@@ -165,7 +191,7 @@ async function run() {
   assert.ok(startBalance > 0, 'seeded account has coins');
   record('wallet balance', `${startBalance} coins`);
 
-  const transfer = await request('POST', '/api/wallet/transfer', { toUserId: target.id, amount: 25, note: 'Smoke test transfer' });
+  const transfer = await request('POST', '/api/wallet/transfer', { toUserId: newUserId, amount: 25, note: 'Smoke test transfer' });
   assert.equal(transfer.status, 200, `transfer should succeed (got ${transfer.status}: ${transfer.text.slice(0, 120)})`);
   assert.equal(transfer.json?.balance, startBalance - 25, 'balance decreases by the transfer amount');
   record('coin transfer', `${startBalance} → ${transfer.json.balance}`);
