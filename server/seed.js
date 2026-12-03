@@ -7,14 +7,16 @@ function iso(msAgo) {
   return new Date(Date.now() - msAgo).toISOString();
 }
 
+// Demo clips ship with the app (public/demo) so seeded videos always play offline.
 const SAMPLE_VIDEOS = [
-  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
-  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4',
-  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4',
-  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
-  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4',
-  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
+  '/demo/clip-1.mp4',
+  '/demo/clip-2.mp4',
+  '/demo/clip-3.mp4',
+  '/demo/clip-4.mp4',
+  '/demo/clip-1.mp4',
+  '/demo/clip-3.mp4',
 ];
+const DEMO_CLIP_SECONDS = 5;
 
 function art(seed, w = 900, h = 900) {
   return `/api/art/${seed}?w=${w}&h=${h}`;
@@ -165,7 +167,7 @@ export function seedDatabase({ run, get }) {
         post.media,
         post.media ? (post.kind === 'post' ? 'image' : 'video') : null,
         post.thumb || post.media,
-        post.duration,
+        post.media?.startsWith('/demo/') ? DEMO_CLIP_SECONDS : post.duration,
         post.views,
         iso(post.ago),
       ],
