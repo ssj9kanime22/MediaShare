@@ -146,16 +146,18 @@ async function run() {
 
   const dashboard = await request('GET', '/api/dashboard');
   assert.equal(dashboard.status, 200);
-  record('dashboard payload');
+  const suggestion = dashboard.json?.suggestions?.[0];
+  assert.ok(suggestion?.id, 'dashboard suggests someone to add');
+  record('dashboard payload', `${dashboard.json?.suggestions?.length ?? 0} suggestions`);
 
   const search = await request('GET', '/api/users/search?q=noah');
   assert.equal(search.status, 200);
   const target = search.json?.users?.[0];
-  assert.ok(target?.id, 'search finds a user to befriend');
-  const friendRequest = await request('POST', '/api/friends/request', { userId: target.id });
-  assert.ok([200, 201].includes(friendRequest.status), `friend request should succeed (got ${friendRequest.status})`);
+  assert.ok(target?.id, 'search finds a user to send coins to');
+  const friendRequest = await request('POST', '/api/friends/request', { userId: suggestion.id });
+  assert.ok([200, 201].includes(friendRequest.status), `friend request should succeed (got ${friendRequest.status}: ${friendRequest.text.slice(0, 120)})`);
   assert.ok(['requested', 'friends'].includes(friendRequest.json?.state), 'friend request returns a state');
-  record('friend request', `@${target.username} → ${friendRequest.json.state}`);
+  record('friend request', `@${suggestion.username} → ${friendRequest.json.state}`);
 
   const wallet = await request('GET', '/api/wallet');
   assert.equal(wallet.status, 200);
