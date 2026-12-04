@@ -7,20 +7,27 @@ function iso(msAgo) {
   return new Date(Date.now() - msAgo).toISOString();
 }
 
-// Demo clips ship with the app (public/demo) so seeded videos always play offline.
-const SAMPLE_VIDEOS = [
-  '/demo/clip-1.mp4',
-  '/demo/clip-2.mp4',
-  '/demo/clip-3.mp4',
-  '/demo/clip-4.mp4',
-  '/demo/clip-1.mp4',
-  '/demo/clip-3.mp4',
-];
-const DEMO_CLIP_SECONDS = 5;
+// Real 18s H.264 + AAC clips shipped with the app (public/media).
+const WIDE = (n) => `/media/bot-${n}-wide.mp4`;
+const TALL = (n) => `/media/bot-${n}-tall.mp4`;
+const THUMB = (n) => `/media/bot-${n}-wide.jpg`;
 
 function art(seed, w = 900, h = 900) {
   return `/api/art/${seed}?w=${w}&h=${h}`;
 }
+
+export const GIFT_SEED = [
+  { id: 'star', name: 'Gold Star', coins: 20, icon: 'star', accent: '#F59E0B', sort: 1 },
+  { id: 'rose', name: 'Red Rose', coins: 35, icon: 'flower', accent: '#E11D48', sort: 2 },
+  { id: 'thumbsup', name: 'Thumbs Up', coins: 50, icon: 'thumbs-up', accent: '#0EA5E9', sort: 3 },
+  { id: 'heart', name: 'Red Heart', coins: 75, icon: 'heart', accent: '#DC2626', sort: 4 },
+  { id: 'crown', name: 'Gold Crown', coins: 150, icon: 'crown', accent: '#F59E0B', sort: 5 },
+  { id: 'car', name: 'Sports Car', coins: 400, icon: 'car', accent: '#EF4444', sort: 6 },
+  { id: 'jet', name: 'Private Jet', coins: 800, icon: 'plane', accent: '#6366F1', sort: 7 },
+  { id: 'yacht', name: 'Luxury Yacht', coins: 1200, icon: 'ship', accent: '#0891B2', sort: 8 },
+  { id: 'castle', name: 'Castle', coins: 2000, icon: 'castle', accent: '#7C3AED', sort: 9 },
+  { id: 'throne', name: 'Royal Throne', coins: 3500, icon: 'armchair', accent: '#B45309', sort: 10 },
+];
 
 export function seedDatabase({ run, get }) {
   const password = hashPassword('demo1234');
@@ -36,6 +43,7 @@ export function seedDatabase({ run, get }) {
       role: 'admin',
       location: 'San Francisco, CA',
       website: 'avachen.design',
+      is_bot: 0,
     },
     {
       username: 'noah',
@@ -46,6 +54,7 @@ export function seedDatabase({ run, get }) {
       role: 'member',
       location: 'Austin, TX',
       website: 'noahreyes.tv',
+      is_bot: 0,
     },
     {
       username: 'mia',
@@ -56,6 +65,7 @@ export function seedDatabase({ run, get }) {
       role: 'member',
       location: 'Seattle, WA',
       website: 'mia.art',
+      is_bot: 0,
     },
     {
       username: 'leo',
@@ -66,6 +76,7 @@ export function seedDatabase({ run, get }) {
       role: 'member',
       location: 'Lisbon, PT',
       website: 'leomartins.audio',
+      is_bot: 0,
     },
     {
       username: 'zara',
@@ -76,6 +87,7 @@ export function seedDatabase({ run, get }) {
       role: 'member',
       location: 'Marrakesh, MA',
       website: '',
+      is_bot: 0,
     },
     {
       username: 'kai',
@@ -86,6 +98,7 @@ export function seedDatabase({ run, get }) {
       role: 'member',
       location: 'San Diego, CA',
       website: '',
+      is_bot: 0,
     },
     {
       username: 'iris',
@@ -96,14 +109,60 @@ export function seedDatabase({ run, get }) {
       role: 'moderator',
       location: 'Berlin, DE',
       website: '',
+      is_bot: 0,
+    },
+    {
+      username: 'mediashareceo',
+      email: 'ceo@mediashare.app',
+      display_name: 'MediaShare CEO',
+      bio: 'Founder of MediaShare. Building the platform in public.',
+      coins: 100000,
+      role: 'owner',
+      location: 'MediaShare HQ',
+      website: 'mediashare.app',
+      is_bot: 0,
+    },
+    // Bot creators: their media files ship with the app so playback and audio are real.
+    {
+      username: 'luna.cooks',
+      email: 'luna@bots.mediashare.app',
+      display_name: 'Luna Cooks',
+      bio: 'Weeknight recipes and late-night mukbang. New video every day 🍜',
+      coins: 4200,
+      role: 'bot',
+      location: 'Seoul, KR',
+      website: '',
+      is_bot: 1,
+    },
+    {
+      username: 'sam.talks',
+      email: 'sam@bots.mediashare.app',
+      display_name: 'Sam Rivera',
+      bio: 'Talking about tech, money and creator life. Straight to camera.',
+      coins: 3600,
+      role: 'bot',
+      location: 'New York, NY',
+      website: '',
+      is_bot: 1,
+    },
+    {
+      username: 'lena.travels',
+      email: 'lena@bots.mediashare.app',
+      display_name: 'Lena Travels',
+      bio: 'Slow travel films and food markets around the world 🌍',
+      coins: 5100,
+      role: 'bot',
+      location: 'Kyoto, JP',
+      website: '',
+      is_bot: 1,
     },
   ];
 
   const ids = {};
   for (const person of people) {
     const id = run(
-      `INSERT INTO users (username, email, password_hash, display_name, bio, avatar_url, cover_url, coins, role, location, website, last_bonus_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
+      `INSERT INTO users (username, email, password_hash, display_name, bio, avatar_url, cover_url, coins, role, location, website, last_bonus_at, is_bot, can_call, can_message, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 'friends', 'friends', ?)`,
       [
         person.username,
         person.email,
@@ -116,11 +175,14 @@ export function seedDatabase({ run, get }) {
         person.role,
         person.location,
         person.website,
+        person.is_bot,
         iso(30 * DAY),
       ],
     );
     ids[person.username] = Number(id);
   }
+  // The CEO account has its own password so the admin panel is not on the demo login.
+  run('UPDATE users SET password_hash = ? WHERE id = ?', [hashPassword('mediashareceo'), ids.mediashareceo]);
 
   const friendships = [
     ['ava', 'noah', 'accepted', 20 * DAY],
@@ -134,169 +196,336 @@ export function seedDatabase({ run, get }) {
     ['zara', 'kai', 'accepted', 3 * DAY],
   ];
   for (const [a, b, status, ago] of friendships) {
-    run(
-      'INSERT INTO friendships (requester_id, addressee_id, status, created_at) VALUES (?, ?, ?, ?)',
-      [ids[a], ids[b], status, iso(ago)],
-    );
+    run('INSERT INTO friendships (requester_id, addressee_id, status, created_at) VALUES (?, ?, ?, ?)', [
+      ids[a],
+      ids[b],
+      status,
+      iso(ago),
+    ]);
   }
 
-  const posts = [
-    { user: 'noah', kind: 'video', content: 'Golden hour over the bridge. Shot handheld, no stabiliser, pure luck 🌇', media: SAMPLE_VIDEOS[0], thumb: art('v-bridge', 900, 1200), duration: 42, views: 18420, ago: 2 * HOUR },
-    { user: 'mia', kind: 'post', content: 'Finished this illustration for the new stream overlay. Which colourway should I use?', media: art('p-mia-art', 1000, 800), thumb: null, duration: 0, views: 3120, ago: 4 * HOUR },
-    { user: 'ava', kind: 'post', content: 'Small workspace refresh. Warmer light, fewer cables, better focus ☕️', media: art('p-ava-desk', 1000, 800), thumb: null, duration: 0, views: 2410, ago: 6 * HOUR },
-    { user: 'leo', kind: 'video', content: 'New beat, first take. Headphones on 🎧', media: SAMPLE_VIDEOS[1], thumb: art('v-studio', 900, 1200), duration: 68, views: 9260, ago: 9 * HOUR },
-    { user: 'zara', kind: 'post', content: 'Market mornings are undefeated. Look at those colours.', media: art('p-zara-market', 1000, 1000), thumb: null, duration: 0, views: 5810, ago: 11 * HOUR },
-    { user: 'kai', kind: 'reel', content: 'Landed the kickflip on attempt 34. Worth it.', media: SAMPLE_VIDEOS[2], thumb: art('v-skate', 900, 1200), duration: 22, views: 42100, ago: 14 * HOUR },
-    { user: 'ava', kind: 'video', content: 'Quick tour of the new MediaShare dashboard before launch 🚀', media: SAMPLE_VIDEOS[3], thumb: art('v-tour', 900, 1200), duration: 95, views: 12480, ago: 20 * HOUR },
-    { user: 'mia', kind: 'reel', content: '60 seconds of ink and paper. Sound on.', media: SAMPLE_VIDEOS[4], thumb: art('v-ink', 900, 1200), duration: 60, views: 27310, ago: 26 * HOUR },
-    { user: 'noah', kind: 'post', content: 'Three things I learned editing my first short film. Thread below 👇', media: null, thumb: null, duration: 0, views: 1620, ago: 30 * HOUR },
-    { user: 'zara', kind: 'video', content: 'Rooftop dinner with friends, tiny camera, big night.', media: SAMPLE_VIDEOS[5], thumb: art('v-rooftop', 900, 1200), duration: 120, views: 7430, ago: 2 * DAY },
-    { user: 'iris', kind: 'post', content: 'Community update: creator payouts now settle every Friday. Coin transfers stay instant.', media: art('p-iris-update', 1000, 700), thumb: null, duration: 0, views: 4890, ago: 2 * DAY + 5 * HOUR },
-    { user: 'leo', kind: 'reel', content: 'Turning a coffee machine into a drum machine. Obviously.', media: SAMPLE_VIDEOS[1], thumb: art('v-coffee', 900, 1200), duration: 34, views: 15720, ago: 3 * DAY },
+  const follows = [
+    ['ava', 'noah'], ['ava', 'mia'], ['ava', 'luna.cooks'], ['ava', 'lena.travels'],
+    ['noah', 'ava'], ['mia', 'ava'], ['mia', 'luna.cooks'], ['leo', 'ava'],
+    ['zara', 'lena.travels'], ['zara', 'luna.cooks'], ['kai', 'noah'], ['kai', 'sam.talks'],
+    ['iris', 'ava'], ['iris', 'mia'], ['noah', 'sam.talks'], ['luna.cooks', 'lena.travels'],
+    ['sam.talks', 'luna.cooks'], ['lena.travels', 'ava'],
+  ];
+  for (const [a, b] of follows) {
+    run('INSERT OR IGNORE INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?)', [
+      ids[a],
+      ids[b],
+      iso(4 * DAY),
+    ]);
+  }
+
+  const videos = [
+    {
+      user: 'luna.cooks',
+      kind: 'video',
+      content: 'Midnight mukbang: spicy ramen, extra cheese tteokbokki and a mountain of kimbap. Turn the volume up 🍜🔥',
+      media: WIDE(1),
+      thumb: THUMB(1),
+      duration: 18,
+      views: 48210,
+      ago: 5 * HOUR,
+    },
+    {
+      user: 'sam.talks',
+      kind: 'video',
+      content: 'Why every creator should treat their channel like a small business. Straight to camera, no fluff.',
+      media: WIDE(2),
+      thumb: THUMB(2),
+      duration: 18,
+      views: 21480,
+      ago: 9 * HOUR,
+    },
+    {
+      user: 'lena.travels',
+      kind: 'video',
+      content: 'Golden hour in the old town — handheld, no colour grade. The light did all the work.',
+      media: WIDE(3),
+      thumb: THUMB(3),
+      duration: 18,
+      views: 96730,
+      ago: 26 * HOUR,
+    },
+    {
+      user: 'luna.cooks',
+      kind: 'short',
+      content: '60-second garlic butter noodles. Full recipe in the description.',
+      media: TALL(1),
+      thumb: THUMB(1),
+      duration: 18,
+      views: 120400,
+      ago: 2 * DAY,
+    },
+    {
+      user: 'sam.talks',
+      kind: 'short',
+      content: 'The one editing trick that doubled my watch time.',
+      media: TALL(2),
+      thumb: THUMB(2),
+      duration: 18,
+      views: 65300,
+      ago: 3 * DAY,
+    },
+    {
+      user: 'lena.travels',
+      kind: 'short',
+      content: 'Market breakfast in three shots.',
+      media: TALL(3),
+      thumb: THUMB(3),
+      duration: 18,
+      views: 88900,
+      ago: 4 * DAY,
+    },
+    {
+      user: 'noah',
+      kind: 'video',
+      content: 'Colour grading the bridge film. The whole process from flat log to final look.',
+      media: WIDE(1),
+      thumb: THUMB(1),
+      duration: 18,
+      views: 15230,
+      ago: 12 * HOUR,
+    },
+    {
+      user: 'mia',
+      kind: 'video',
+      content: 'Sketching a full poster in one take. Sound on for the pencil ASMR.',
+      media: WIDE(3),
+      thumb: THUMB(3),
+      duration: 18,
+      views: 33110,
+      ago: 20 * HOUR,
+    },
+    {
+      user: 'ava',
+      kind: 'photo',
+      content: 'Shipped the new workspace dashboard today. White, warm and calm — exactly how I wanted it.',
+      media: art('post-ava-dashboard', 1200, 900),
+      thumb: null,
+      duration: 0,
+      views: 4210,
+      ago: 3 * HOUR,
+    },
+    {
+      user: 'zara',
+      kind: 'photo',
+      content: 'Found the tiniest tea house in the medina. Three tables, one cat, perfect.',
+      media: art('post-zara-tea', 1000, 1000),
+      thumb: null,
+      duration: 0,
+      views: 6180,
+      ago: 7 * HOUR,
+    },
+    {
+      user: 'kai',
+      kind: 'video',
+      content: 'Landed the kickflip on the 40th try. Never tell me the odds.',
+      media: TALL(2),
+      thumb: THUMB(2),
+      duration: 18,
+      views: 18870,
+      ago: 2 * DAY,
+    },
   ];
 
   const postIds = [];
-  for (const post of posts) {
-    const id = run(
-      `INSERT INTO posts (user_id, kind, content, media_url, media_type, thumbnail_url, duration, views, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        ids[post.user],
-        post.kind,
-        post.content,
-        post.media,
-        post.media ? (post.kind === 'post' ? 'image' : 'video') : null,
-        post.thumb || post.media,
-        post.media?.startsWith('/demo/') ? DEMO_CLIP_SECONDS : post.duration,
-        post.views,
-        iso(post.ago),
-      ],
+  for (const v of videos) {
+    const id = Number(
+      run(
+        `INSERT INTO posts (user_id, kind, content, media_url, media_type, thumbnail_url, duration, views, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          ids[v.user],
+          v.kind,
+          v.content,
+          v.media,
+          v.kind === 'photo' ? 'image' : 'video',
+          v.thumb,
+          v.duration,
+          v.views,
+          iso(v.ago),
+        ],
+      ),
     );
-    postIds.push(Number(id));
+    postIds.push(id);
   }
 
-  const likePairs = [
-    ['noah', 2], ['mia', 2], ['leo', 2], ['zara', 2],
-    ['ava', 0], ['mia', 0], ['leo', 0],
-    ['ava', 1], ['noah', 1], ['zara', 1],
-    ['ava', 5], ['noah', 5], ['mia', 5],
-    ['ava', 6], ['noah', 6], ['mia', 6], ['zara', 6],
-    ['ava', 4], ['noah', 9],
+  const likeRows = [
+    [0, 'ava'], [0, 'mia'], [0, 'zara'], [0, 'noah'],
+    [1, 'ava'], [1, 'kai'],
+    [2, 'ava'], [2, 'noah'], [2, 'mia'], [2, 'leo'],
+    [3, 'ava'], [3, 'zara'],
+    [4, 'noah'],
+    [5, 'ava'], [5, 'mia'],
+    [6, 'ava'], [7, 'ava'], [8, 'noah'], [8, 'mia'], [9, 'ava'], [10, 'zara'],
   ];
-  for (const [user, idx] of likePairs) {
+  for (const [idx, user] of likeRows) {
     if (!postIds[idx]) continue;
-    run('INSERT OR IGNORE INTO likes (post_id, user_id, created_at) VALUES (?, ?, ?)', [postIds[idx], ids[user], iso(HOUR)]);
+    run('INSERT OR IGNORE INTO likes (post_id, user_id, created_at) VALUES (?, ?, ?)', [postIds[idx], ids[user], iso(2 * HOUR)]);
   }
 
-  const comments = [
-    [0, 'mia', 'That light is unreal. What lens?', 1 * HOUR],
-    [0, 'ava', 'Saved for colour reference 🔥', 45 * 60 * 1000],
-    [1, 'ava', 'The second colourway, definitely.', 3 * HOUR],
-    [2, 'noah', 'Clean setup. Where is the desk from?', 5 * HOUR],
-    [5, 'zara', '34 attempts of pure commitment 👏', 12 * HOUR],
-    [6, 'leo', 'The dashboard looks so smooth.', 18 * HOUR],
+  const commentRows = [
+    [0, 'ava', 'The cheese pull at 0:07 is unreal 🤤', 4 * HOUR],
+    [0, 'zara', 'Sending this to my group chat immediately', 3 * HOUR],
+    [2, 'mia', 'That light is doing everything. Beautiful.', 20 * HOUR],
+    [3, 'noah', 'Saving this recipe for Sunday', 30 * HOUR],
+    [6, 'ava', 'The before/after on the grade is wild', 10 * HOUR],
+    [7, 'leo', 'The pencil sound is so satisfying', 16 * HOUR],
+    [8, 'mia', 'This dashboard looks so clean 👏', 2 * HOUR],
   ];
-  for (const [idx, user, body, ago] of comments) {
+  for (const [idx, user, body, ago] of commentRows) {
     if (!postIds[idx]) continue;
-    run('INSERT INTO comments (post_id, user_id, content, created_at) VALUES (?, ?, ?, ?)', [postIds[idx], ids[user], body, iso(ago)]);
+    run('INSERT INTO comments (post_id, user_id, content, created_at) VALUES (?, ?, ?, ?)', [
+      postIds[idx],
+      ids[user],
+      body,
+      iso(ago),
+    ]);
   }
 
   const stories = [
-    ['mia', 'Sketchbook, page 84', 1 * HOUR],
-    ['noah', 'On location', 3 * HOUR],
-    ['zara', 'Market run', 5 * HOUR],
-    ['leo', 'Studio session', 7 * HOUR],
-    ['ava', 'Morning light', 9 * HOUR],
-    ['kai', 'Waves before work', 11 * HOUR],
+    ['mia', 'Live sketch night prep', 2 * HOUR],
+    ['noah', 'Sunrise drone run', 5 * HOUR],
+    ['luna.cooks', 'Market haul', 1 * HOUR],
+    ['zara', 'Tea house cat', 3 * HOUR],
   ];
   for (const [user, caption, ago] of stories) {
-    run(
-      'INSERT INTO stories (user_id, media_url, caption, created_at, expires_at) VALUES (?, ?, ?, ?, ?)',
-      [ids[user], art(`story-${user}`, 720, 1280), caption, iso(ago), iso(-20 * HOUR)],
-    );
+    run('INSERT INTO stories (user_id, media_url, caption, created_at, expires_at) VALUES (?, ?, ?, ?, ?)', [
+      ids[user],
+      art(`story-${user}`, 720, 1280),
+      caption,
+      iso(ago),
+      new Date(Date.now() + 20 * HOUR).toISOString(),
+    ]);
   }
 
-  const notifications = [
-    ['ava', 'kai', 'friend_request', 'Kai Bennett sent you a friend request.', '/friends', 0, 1 * HOUR],
-    ['ava', 'mia', 'like', 'Mia Nakamura liked your post.', '/', 0, 2 * HOUR],
-    ['ava', 'noah', 'comment', 'Noah Reyes commented: "Clean setup. Where is the desk from?"', '/', 0, 4 * HOUR],
-    ['ava', 'iris', 'system', 'Your creator payout schedule was updated to Fridays.', '/trade', 1, 9 * HOUR],
-    ['ava', 'zara', 'event', 'Zara Ali invited you to Sunset Rooftop Session.', '/events', 1, 22 * HOUR],
-    ['ava', 'leo', 'gift', 'Leo Martins sent you 50 coins for the dashboard tour.', '/trade', 1, 26 * HOUR],
-    ['ava', 'mia', 'live', 'Mia Nakamura is live: Late night sketch session.', '/live', 0, 30 * 60 * 1000],
+  /* --------------------------------------------------------------- live --- */
+  const liveStreams = [
+    ['luna.cooks', 'Live mukbang: spicy noodles + chat 🍜', 'Food', 'live', 1284, 38 * 60 * 1000, WIDE(1)],
+    ['sam.talks', 'Creator Q&A: growing from 0 to 100k', 'Talk', 'live', 642, 22 * 60 * 1000, WIDE(2)],
+    ['lena.travels', 'Walking the night market with me', 'Travel', 'live', 918, 12 * 60 * 1000, WIDE(3)],
+    ['mia', 'Late night sketch session ✍️', 'Art', 'ended', 214, 6 * HOUR, null],
   ];
-  for (const [user, actor, type, body, link, read, ago] of notifications) {
-    run(
-      'INSERT INTO notifications (user_id, actor_id, type, body, link, is_read, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [ids[user], ids[actor], type, body, link, read, iso(ago)],
-    );
-  }
-
-  const conversations = [
-    {
-      members: ['ava', 'mia'],
-      messages: [
-        ['mia', 'Did you see the new overlay draft?', 6 * HOUR],
-        ['ava', 'Yes! The gradient one is my favourite.', 5.5 * HOUR],
-        ['mia', 'Same. I will finish the icons tonight 🎨', 5 * HOUR],
-        ['ava', 'Send it over when it is ready and I will drop it in the live layout.', 4.5 * HOUR],
-      ],
-    },
-    {
-      members: ['ava', 'noah'],
-      messages: [
-        ['noah', 'Uploading the bridge clip now, tell me if the colour grade is too warm.', 3 * HOUR],
-        ['ava', 'It is perfect. Slightly warmer than the last one.', 2.6 * HOUR],
-        ['noah', 'Perfect, publishing to the video feed.', 2 * HOUR],
-      ],
-    },
-    {
-      members: ['ava', 'leo', 'zara'],
-      isGroup: true,
-      title: 'Weekend crew',
-      messages: [
-        ['zara', 'Rooftop on Saturday? Sunset is at 7:42.', 8 * HOUR],
-        ['leo', 'I am in. Bringing the small speaker.', 7.5 * HOUR],
-        ['zara', 'Ava, you are bringing the camera right?', 1.5 * HOUR],
-      ],
-    },
-  ];
-
-  for (const conv of conversations) {
-    const created = iso(10 * DAY);
-    const convId = Number(
+  const streamIds = [];
+  for (const [host, title, category, status, viewers, ago, video] of liveStreams) {
+    const id = Number(
       run(
-        'INSERT INTO conversations (is_group, title, created_at, updated_at) VALUES (?, ?, ?, ?)',
-        [conv.isGroup ? 1 : 0, conv.title || null, created, created],
+        `INSERT INTO live_streams (host_id, title, category, status, viewer_count, thumbnail_url, video_url, mic_on, guest_invites, started_at, ended_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, ?, ?)`,
+        [
+          ids[host],
+          title,
+          category,
+          status,
+          viewers,
+          video ? THUMB(video.match(/-(\d)-/)[1]) : art(`live-${host}`, 1200, 700),
+          video,
+          iso(ago),
+          status === 'ended' ? iso(ago - 3 * HOUR) : null,
+        ],
       ),
     );
-    for (const member of conv.members) {
-      run('INSERT INTO conversation_members (conversation_id, user_id, last_read_at) VALUES (?, ?, ?)', [convId, ids[member], iso(2 * HOUR)]);
-    }
-    for (const [sender, body, ago] of conv.messages) {
-      run(
-        'INSERT INTO messages (conversation_id, sender_id, body, created_at) VALUES (?, ?, ?, ?)',
-        [convId, ids[sender], body, iso(ago)],
-      );
-    }
-    run('UPDATE conversations SET updated_at = ? WHERE id = ?', [iso(conv.messages[conv.messages.length - 1][2]), convId]);
+    streamIds.push(id);
   }
 
-  const calls = [
-    ['mia', 'ava', 'video', 'completed', 1840, 3 * HOUR],
-    ['noah', 'ava', 'audio', 'completed', 620, 7 * HOUR],
-    ['ava', 'leo', 'video', 'missed', 0, 20 * HOUR],
-    ['zara', 'ava', 'audio', 'completed', 420, 2 * DAY],
+  const chat = [
+    [0, 'zara', 'The noodles look so good 😭', 20 * 60 * 1000],
+    [0, 'noah', 'How spicy is that sauce?', 18 * 60 * 1000],
+    [0, 'ava', 'Just sent a rose, enjoy!', 12 * 60 * 1000],
+    [1, 'mia', 'How long did it take to get your first 1k?', 10 * 60 * 1000],
+    [1, 'kai', 'This is so useful, thanks Sam', 8 * 60 * 1000],
+    [2, 'ava', 'That market looks incredible', 6 * 60 * 1000],
   ];
-  for (const [caller, callee, kind, status, duration, ago] of calls) {
+  for (const [idx, user, body, ago] of chat) {
+    if (!streamIds[idx]) continue;
+    run('INSERT INTO live_messages (stream_id, user_id, body, created_at) VALUES (?, ?, ?, ?)', [
+      streamIds[idx],
+      ids[user],
+      body,
+      iso(ago),
+    ]);
+  }
+  const gifts = [
+    [0, 'ava', 'Gold Crown', 'crown', 150, 12 * 60 * 1000],
+    [0, 'noah', 'Red Rose', 'rose', 35, 9 * 60 * 1000],
+    [1, 'mia', 'Gold Star', 'star', 20, 6 * 60 * 1000],
+    [2, 'zara', 'Red Heart', 'heart', 75, 4 * 60 * 1000],
+  ];
+  for (const [idx, user, gift, giftId, coins, ago] of gifts) {
+    if (!streamIds[idx]) continue;
+    run('INSERT INTO live_gifts (stream_id, user_id, gift, gift_id, coins, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
+      streamIds[idx],
+      ids[user],
+      gift,
+      giftId,
+      coins,
+      iso(ago),
+    ]);
+  }
+  run('INSERT OR IGNORE INTO live_guests (stream_id, user_id, status, created_at) VALUES (?, ?, ?, ?)', [
+    streamIds[0],
+    ids.ava,
+    'accepted',
+    iso(15 * 60 * 1000),
+  ]);
+
+  /* -------------------------------------------------------------- gifts --- */
+  for (const gift of GIFT_SEED) {
     run(
-      'INSERT INTO calls (caller_id, callee_id, kind, status, duration, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-      [ids[caller], ids[callee], kind, status, duration, iso(ago)],
+      'INSERT OR REPLACE INTO gift_catalog (id, name, coins, icon, accent, sort_order) VALUES (?, ?, ?, ?, ?, ?)',
+      [gift.id, gift.name, gift.coins, gift.icon, gift.accent, gift.sort],
     );
   }
 
+  /* --------------------------------------------------------- messaging --- */
+  const conversations = [
+    ['ava', 'noah'],
+    ['ava', 'mia'],
+    ['ava', 'leo'],
+    ['ava', 'luna.cooks'],
+  ];
+  for (const [a, b] of conversations) {
+    const convId = Number(
+      run('INSERT INTO conversations (is_group, title, created_at, updated_at) VALUES (0, NULL, ?, ?)', [
+        iso(3 * DAY),
+        iso(HOUR),
+      ]),
+    );
+    run('INSERT INTO conversation_members (conversation_id, user_id, last_read_at) VALUES (?, ?, NULL)', [convId, ids[a]]);
+    run('INSERT INTO conversation_members (conversation_id, user_id, last_read_at) VALUES (?, ?, NULL)', [convId, ids[b]]);
+  }
+
+  const messages = [
+    [0, 'noah', 'Hey! Did you see the final cut of the bridge film?', 6 * HOUR],
+    [0, 'ava', 'Just watched it — the colour grade is gorgeous.', 5 * HOUR],
+    [0, 'noah', 'Thank you! I was worried the shadows were too heavy.', 4 * HOUR],
+    [0, 'ava', 'No, it works. It feels like a real film, not a clip.', 3 * HOUR],
+    [1, 'mia', 'Sketch stream tonight at 9, are you joining?', 5 * HOUR],
+    [1, 'ava', 'Wouldn’t miss it. Want me to co-host?', 4 * HOUR],
+    [1, 'mia', 'Yes please! I’ll send you the guest invite.', 2 * HOUR],
+    [2, 'leo', 'Sent you the stems for the dashboard track.', 2 * DAY],
+    [2, 'ava', 'Got them, they sound huge. Using the second one.', 26 * HOUR],
+    [3, 'luna.cooks', 'New mukbang is up — tell me if the audio is loud enough.', 40 * 60 * 1000],
+  ];
+  const convRows = [];
+  for (const [idx, sender, body, ago] of messages) {
+    const conv = get('SELECT id FROM conversations ORDER BY id ASC LIMIT 1 OFFSET ?', [idx]);
+    if (!conv) continue;
+    run('INSERT INTO messages (conversation_id, sender_id, body, created_at) VALUES (?, ?, ?, ?)', [
+      conv.id,
+      ids[sender],
+      body,
+      iso(ago),
+    ]);
+    run('UPDATE conversations SET updated_at = ? WHERE id = ?', [iso(ago), conv.id]);
+  }
+
+  /* --------------------------------------------------------------- rest --- */
   const events = [
-    ['zara', 'Sunset Rooftop Session', 'Golden hour, small plates and a very casual playlist. Bring a friend.', 2 * DAY, 'Rooftop, Marrakesh', 0, 8 * HOUR],
     ['mia', 'Live Sketch Night', 'Two hours of live drawing with the community. Requests open in chat.', 3 * DAY, 'MediaShare Live', 1, 10 * HOUR],
     ['leo', 'Beat Making Workshop', 'Breaking down a full track from drum loop to final mix.', 5 * DAY, 'Studio 4, Lisbon', 0, 26 * HOUR],
     ['ava', 'Creator Office Hours', 'Open Q&A about the new dashboard and coin payouts.', 6 * DAY, 'MediaShare Live', 1, 30 * HOUR],
@@ -308,10 +537,15 @@ export function seedDatabase({ run, get }) {
         `INSERT INTO events (host_id, title, description, starts_at, ends_at, location, cover_url, is_online, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          ids[host], title, description,
-          iso(-inMs), iso(-inMs - 2 * HOUR),
-          location, art(`event-${title.replace(/\s+/g, '-').toLowerCase()}`, 1200, 600),
-          isOnline, iso(ago),
+          ids[host],
+          title,
+          description,
+          iso(-inMs),
+          iso(-inMs - 2 * HOUR),
+          location,
+          art(`event-${title.replace(/\s+/g, '-').toLowerCase()}`, 1200, 600),
+          isOnline,
+          iso(ago),
         ],
       ),
     );
@@ -324,46 +558,13 @@ export function seedDatabase({ run, get }) {
   ];
   for (const [idx, user, status] of rsvps) {
     if (!eventIds[idx]) continue;
-    run('INSERT OR IGNORE INTO event_attendees (event_id, user_id, status, created_at) VALUES (?, ?, ?, ?)', [eventIds[idx], ids[user], status, iso(HOUR)]);
+    run('INSERT OR IGNORE INTO event_attendees (event_id, user_id, status, created_at) VALUES (?, ?, ?, ?)', [
+      eventIds[idx],
+      ids[user],
+      status,
+      iso(HOUR),
+    ]);
   }
-
-  const liveStreams = [
-    ['mia', 'Late night sketch session ✍️', 'Art', 'live', 214, 40 * 60 * 1000],
-    ['leo', 'Building a beat from scratch', 'Music', 'live', 87, 15 * 60 * 1000],
-    ['noah', 'Colour grading the bridge film', 'Film', 'ended', 0, 2 * DAY],
-  ];
-  const streamIds = [];
-  for (const [host, title, category, status, viewers, ago] of liveStreams) {
-    const id = Number(
-      run(
-        `INSERT INTO live_streams (host_id, title, category, status, viewer_count, thumbnail_url, started_at, ended_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [ids[host], title, category, status, viewers, art(`live-${host}`, 1200, 700), iso(ago), status === 'ended' ? iso(ago - 3 * HOUR) : null],
-      ),
-    );
-    streamIds.push(id);
-  }
-  const chat = [
-    [0, 'zara', 'The line work is so clean tonight', 20 * 60 * 1000],
-    [0, 'noah', 'Requesting a lighthouse drawing 🙏', 18 * 60 * 1000],
-    [0, 'ava', 'Just sent 100 coins, keep going!', 12 * 60 * 1000],
-    [1, 'mia', 'That kick sounds huge', 10 * 60 * 1000],
-    [1, 'zara', 'Drop the stems please', 8 * 60 * 1000],
-  ];
-  for (const [idx, user, body, ago] of chat) {
-    if (!streamIds[idx]) continue;
-    run('INSERT INTO live_messages (stream_id, user_id, body, created_at) VALUES (?, ?, ?, ?)', [streamIds[idx], ids[user], body, iso(ago)]);
-  }
-  const gifts = [
-    [0, 'ava', 'Rocket', 100, 12 * 60 * 1000],
-    [0, 'noah', 'Sparkle', 25, 9 * 60 * 1000],
-    [1, 'mia', 'Heart', 10, 6 * 60 * 1000],
-  ];
-  for (const [idx, user, gift, coins, ago] of gifts) {
-    if (!streamIds[idx]) continue;
-    run('INSERT INTO live_gifts (stream_id, user_id, gift, coins, created_at) VALUES (?, ?, ?, ?, ?)', [streamIds[idx], ids[user], gift, coins, iso(ago)]);
-  }
-  run('INSERT OR IGNORE INTO live_guests (stream_id, user_id, status, created_at) VALUES (?, ?, ?, ?)', [streamIds[0], ids.ava, 'accepted', iso(15 * 60 * 1000)]);
 
   const games = [
     ['memory-match', 'Memory Match', 'Flip cards and pair them before the timer runs out.', 'layers', 'orange', 30, 412],
@@ -387,10 +588,13 @@ export function seedDatabase({ run, get }) {
     ['reaction-test', 'kai', 240, 20], ['reaction-test', 'noah', 310, 20],
   ];
   for (const [slug, user, score, coins] of scores) {
-    run(
-      'INSERT INTO game_scores (game_id, user_id, score, coins_won, created_at) VALUES (?, ?, ?, ?, ?)',
-      [gameIds[slug], ids[user], score, coins, iso(DAY)],
-    );
+    run('INSERT INTO game_scores (game_id, user_id, score, coins_won, created_at) VALUES (?, ?, ?, ?, ?)', [
+      gameIds[slug],
+      ids[user],
+      score,
+      coins,
+      iso(DAY),
+    ]);
   }
 
   const transfers = [
@@ -398,7 +602,6 @@ export function seedDatabase({ run, get }) {
     ['ava', 'mia', 100, 'gift', 'Live stream gift: Rocket', 12 * 60 * 1000],
     [null, 'ava', 500, 'bonus', 'Weekly creator bonus', 2 * DAY],
     ['ava', 'zara', 25, 'transfer', 'Coffee fund ☕️', 3 * DAY],
-    [null, 'ava', 40, 'reward', 'Coin Rush reward', 4 * DAY],
   ];
   for (const [from, to, amount, kind, note, ago] of transfers) {
     run(
@@ -407,23 +610,17 @@ export function seedDatabase({ run, get }) {
     );
   }
 
-  for (const idx of [0, 1, 5]) {
-    if (!postIds[idx]) continue;
-    run('INSERT OR IGNORE INTO library_items (user_id, post_id, created_at) VALUES (?, ?, ?)', [ids.ava, postIds[idx], iso(DAY)]);
-  }
-  const history = [
-    [0, 'view', 30 * 60 * 1000], [3, 'view', 2 * HOUR], [5, 'like', 4 * HOUR],
-    [1, 'view', 6 * HOUR], [7, 'view', 26 * HOUR], [6, 'comment', 30 * HOUR],
+  const notifications = [
+    ['ava', 'noah', 'like', 'Noah Reyes liked your post.', '/', 30 * 60 * 1000],
+    ['ava', 'mia', 'comment', 'Mia Nakamura commented: This dashboard looks so clean', '/', 2 * HOUR],
+    ['ava', 'kai', 'friend', 'Kai Bennett sent you a friend request.', '/friends', 2 * HOUR],
+    ['ava', 'iris', 'friend', 'Iris Novak sent you a friend request.', '/friends', 5 * HOUR],
+    ['ava', 'luna.cooks', 'live', 'Luna Cooks is live: Live mukbang', '/live', 38 * 60 * 1000],
   ];
-  for (const [idx, kind, ago] of history) {
-    if (!postIds[idx]) continue;
-    run('INSERT INTO history_items (user_id, post_id, kind, created_at) VALUES (?, ?, ?, ?)', [ids.ava, postIds[idx], kind, iso(ago)]);
+  for (const [user, actor, type, body, link, ago] of notifications) {
+    run(
+      'INSERT INTO notifications (user_id, actor_id, type, body, link, is_read, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)',
+      [ids[user], ids[actor], type, body, link, iso(ago)],
+    );
   }
-
-  run(
-    'INSERT INTO reports (reporter_id, target_type, target_id, reason, status, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-    [ids.zara, 'post', postIds[10], 'Possible unmarked sponsored content', 'open', iso(5 * HOUR)],
-  );
-
-  run('UPDATE conversations SET updated_at = ? WHERE id = (SELECT MAX(id) FROM conversations)', [now]);
 }
