@@ -76,7 +76,15 @@ function targetFrom(body) {
   return username ? getUserByUsername(username) : null;
 }
 
-router.use(requireAuth, requireCeo);
+// The administrator check runs against the database row, never a client-supplied flag.
+// It is applied only to the paths this router actually serves, so an unrelated or
+// unknown /api path falls through to the JSON 404 instead of an admin 403.
+const ADMIN_PATHS = new Set(['/overview', '/users', '/ban', '/unban', '/coins', '/jumpscare', '/audit', '/console']);
+
+router.use((req, res, next) => {
+  if (!ADMIN_PATHS.has(req.path)) return next();
+  return requireAuth(req, res, () => requireCeo(req, res, next));
+});
 
 router.get('/overview', (req, res) => {
   const counts = {
