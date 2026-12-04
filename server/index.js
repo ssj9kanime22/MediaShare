@@ -13,6 +13,7 @@ import rewardsRouter from './routes/rewards.js';
 import adminRouter from './routes/admin.js';
 import livePlusRouter from './routes/liveplus.js';
 import { getUserById, banPayload } from './helpers.js';
+import { ensureBotUsers } from './liveBots.js';
 
 const PORT = Number(process.env.PORT) || 4000;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -20,6 +21,8 @@ const ROOT = process.cwd();
 const DIST = path.join(ROOT, 'dist');
 
 await initDb();
+// AI bot accounts are seeded once the schema exists, so they are real, identifiable users.
+ensureBotUsers();
 
 const app = express();
 app.disable('x-powered-by');
