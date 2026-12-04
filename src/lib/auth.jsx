@@ -11,7 +11,12 @@ export function AuthProvider({ children }) {
       const data = await api('/auth/me');
       setSession(data);
       return data;
-    } catch {
+    } catch (error) {
+      // A banned account still receives its ban payload so the ban screen can render.
+      if (error?.data?.banned) {
+        setSession((prev) => (prev ? { ...prev, banned: error.data.banned } : prev));
+        return null;
+      }
       setSession(null);
       return null;
     }
@@ -49,6 +54,12 @@ export function AuthProvider({ children }) {
     session,
     user: session?.user ?? null,
     loading: session === undefined,
+    banned: session?.banned ?? null,
+    isCeo: Boolean(session?.isCeo),
+    privacy: session?.privacy ?? { canCall: 'friends', canMessage: 'friends' },
+    jumpscareAt: session?.jumpscareAt ?? null,
+    followerCount: session?.followerCount ?? 0,
+    followingCount: session?.followingCount ?? 0,
     unreadNotifications: session?.unreadNotifications ?? 0,
     unreadMessages: session?.unreadMessages ?? 0,
     friendRequests: session?.friendRequests ?? 0,
