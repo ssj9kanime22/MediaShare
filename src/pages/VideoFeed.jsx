@@ -77,6 +77,66 @@ export default function VideoFeed() {
     }
   }
 
+  const [recording, setRecording] = useState(false);
+  const [recordError, setRecordError] = useState('');
+  const recorderRef = useRef(null);
+  const chunksRef = useRef([]);
+
+  async function startRecording() {
+    setRecordError('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
+        ? 'video/webm;codecs=vp9,opus'
+        : 'video/webm';
+      const rec = new MediaRecorder(stream, { mimeType: mime });
+      chunksRef.current = [];
+      rec.ondataavailable = (event) => {
+        if (event.data && event.data.size) chunksRef.current.push(event.data);
+      };
+      rec.onstop = () => {
+        stream.getTracks().forEach((track) => track.stop());
+        const blob = new Blob(chunksRef.current, { type: 'video/webm' });
+        setFile(new File([blob], `recording-${Date.now()}.webm`, { type: 'video/webm' }));
+        setRecording(false);
+      };
+      recorderRef.current = rec;
+      rec.start();
+      setRecording(true);
+    } catch {
+      setRecording(false);
+      setRecordError('Camera or microphone access was blocked, so recording cannot start. Upload a file instead.');
+    }
+  }
+
+  function stopRecording() {
+    try {
+      recorderRef.current?.stop();
+    } catch {
+      setRecording(false);
+    }
+  }
+
+  // Upload the picked or recorded clip, then open it on the editor timeline.
+  async function editVideo() {
+    if (!file) {
+      toast.push('Choose or record a video first.', 'error');
+      return;
+    }
+    setBusy(true);
+    try {
+      const uploaded = await uploadFile(file);
+      setUploadOpen(false);
+      navigate(
+        `/editor?media=${encodeURIComponent(uploaded.url)}&title=${encodeURIComponent(caption || file.name)}`,
+      );
+    } catch (error) {
+      toast.push(error.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function publish(event) {
     event.preventDefault();
     if (!file) {
@@ -290,6 +350,7 @@ export default function VideoFeed() {
         footer={(
           <>
             <Button variant="ghost" onClick={() => setUploadOpen(false)}>Cancel</Button>
+            <Button variant="ghost" onClick={editVideo} disabled={busy || !file}>Edit Video</Button>
             <Button onClick={publish} disabled={busy}>{busy ? <Spinner size="sm" /> : <Upload size={15} />} Publish</Button>
           </>
         )}
@@ -303,6 +364,25 @@ export default function VideoFeed() {
             className="w-full rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-6 text-[12px] text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-gradient-to-r file:from-brand-500 file:to-brand-600 file:px-3 file:py-1.5 file:text-[11.5px] file:font-semibold file:text-white"
           />
           <p className="text-[11px] text-slate-500">Files up to 8 MB. MP4, WEBM and MOV play directly in the browser.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={recording ? stopRecording : startRecording}
+              className={cx(
+                'inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[12px] font-semibold transition',
+                recording
+                  ? 'border-rose-200 bg-rose-50 text-rose-600'
+                  : 'border-slate-200 text-slate-700 hover:bg-slate-50',
+              )}
+            >
+              {recording ? <Square size={13} /> : <Video size={13} />}
+              {recording ? 'Stop recording' : 'Record with camera'}
+            </button>
+            <span className="text-[11px] text-slate-400">Record a clip, then choose Edit Video or Publish.</span>
+          </div>
+          {recordError ? (
+            <p className="rounded-lg bg-rose-50 px-3 py-2 text-[11.5px] font-medium text-rose-700">{recordError}</p>
+          ) : null}
           <textarea
             value={caption}
             onChange={(e) => setCaption(e.target.value)}
