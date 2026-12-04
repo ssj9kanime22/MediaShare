@@ -118,10 +118,11 @@ export default function Inbox() {
 
   // Light polling keeps both sides of the conversation in sync.
   useEffect(() => {
-    const timer = setInterval(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
       if (activeId) loadThread(activeId, { quiet: true });
       loadConversations();
-    }, 5000);
+    }, 9000);
     return () => clearInterval(timer);
   }, [activeId, loadThread, loadConversations]);
 
