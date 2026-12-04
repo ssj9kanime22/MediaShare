@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, Camera, Coins, LogOut, MapPin, Save, Shield, User, Link2 } from 'lucide-react';
+import { Bell, Camera, Coins, LogOut, MapPin, MessageSquare, Phone, Save, Shield, User, Link2 } from 'lucide-react';
 import { api, uploadFile } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { formatCount } from '../lib/format.js';
@@ -32,6 +32,35 @@ export default function Settings() {
   });
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(null);
+  const [privacy, setPrivacy] = useState({ canCall: 'friends', canMessage: 'friends' });
+  const [savingPrivacy, setSavingPrivacy] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    setPrivacy({
+      canCall: user.privacy?.canCall || 'friends',
+      canMessage: user.privacy?.canMessage || 'friends',
+    });
+  }, [user]);
+
+  async function savePrivacy(next) {
+    setSavingPrivacy(true);
+    try {
+      await api('/users/me/privacy', { method: 'PATCH', body: next });
+      await refresh?.();
+      toast.success('Privacy settings updated.');
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setSavingPrivacy(false);
+    }
+  }
+
+  function changePrivacy(key, value) {
+    const next = { ...privacy, [key]: value };
+    setPrivacy(next);
+    savePrivacy(next);
+  }
 
   useEffect(() => {
     if (!user) return;
@@ -154,6 +183,48 @@ export default function Settings() {
               </Button>
             </div>
           </form>
+        </Card>
+
+        <Card>
+          <CardHeader icon={Shield} title="Privacy and permissions" subtitle="Enforced on the server for calls and messages" />
+          <div className="space-y-3 px-4 pb-4">
+            {[
+              ['canCall', 'Who can call me?', 'Applies to incoming voice and video calls.', Phone],
+              ['canMessage', 'Who can message me?', 'Applies to new conversations and messages.', MessageSquare],
+            ].map(([key, title, description, Icon]) => (
+              <div key={key} className="rounded-lg bg-slate-50 px-3 py-2.5">
+                <p className="flex items-center gap-1.5 text-[12.5px] font-semibold text-slate-800">
+                  <Icon size={13} className="text-brand-500" /> {title}
+                </p>
+                <p className="mt-0.5 text-[11.5px] text-slate-500">{description}</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {[
+                    ['friends', 'Friends'],
+                    ['everyone', 'Everyone'],
+                    ['nobody', 'Nobody'],
+                  ].map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      disabled={savingPrivacy}
+                      onClick={() => changePrivacy(key, value)}
+                      className={cx(
+                        'rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition disabled:opacity-60',
+                        privacy[key] === value
+                          ? 'border-brand-300 bg-white text-brand-700 shadow-sm'
+                          : 'border-slate-200 bg-white/60 text-slate-600 hover:bg-white',
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <p className="text-[11px] text-slate-400">
+              Friends-only is the default. Blocked or restricted senders are rejected by the API, not just hidden in the interface.
+            </p>
+          </div>
         </Card>
 
         <Card>
