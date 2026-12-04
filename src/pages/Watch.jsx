@@ -8,6 +8,7 @@ import {
   Flag,
   Info,
   Send,
+  Scissors,
   Share2,
   ThumbsUp,
   Trash2,
@@ -203,13 +204,21 @@ export default function Watch() {
                   <Share2 size={13} /> Share
                 </button>
                 {isOwner ? (
-                  <button
-                    type="button"
-                    onClick={removePost}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1.5 text-[11.5px] font-semibold text-red-600 hover:bg-red-100"
-                  >
-                    <Trash2 size={13} /> Delete
-                  </button>
+                  <>
+                    <Link
+                      to={`/editor?media=${encodeURIComponent(post.mediaUrl)}&title=${encodeURIComponent(post.content || 'My video')}`}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1.5 text-[11.5px] font-semibold text-brand-700 hover:bg-brand-100"
+                    >
+                      <Scissors size={13} /> Edit video
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={removePost}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1.5 text-[11.5px] font-semibold text-red-600 hover:bg-red-100"
+                    >
+                      <Trash2 size={13} /> Delete
+                    </button>
+                  </>
                 ) : null}
               </span>
             </div>
