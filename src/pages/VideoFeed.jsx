@@ -9,6 +9,7 @@ import {
   Plus,
   Search,
   Sparkles,
+  Square,
   ThumbsUp,
   Upload,
   Video,
