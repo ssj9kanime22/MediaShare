@@ -337,11 +337,107 @@ function RewardPing() {
     }
 
     // The server owns the 5-minute clock, so extra tabs cannot double-award.
-    timer.current = setInterval(ping, 60 * 1000);
+    // 120s (not 60s) plus a hidden-tab guard stops background tabs from firing a
+    // steady stream of POSTs, which is what tripped the proxy rate limiter.
+    timer.current = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      ping();
+    }, 120 * 1000);
     return () => clearInterval(timer.current);
   }, [user?.id, patchUser, refresh, toast]);
 
   return null;
+}
+
+function ProfileMenu() {
+  const { user, isCeo, logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const navigate = useNavigate();
+  useClickOutside(ref, () => setOpen(false));
+
+  if (!user) return null;
+
+  const item = 'flex items-center gap-2 px-3 py-2 text-[12.5px] transition';
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label="Account menu"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className="flex items-center gap-1 rounded-xl p-0.5 transition hover:bg-slate-50"
+      >
+        <Avatar user={user} size={34} ring />
+        <ChevronDown size={13} className={cx('text-slate-400 transition-transform duration-200', open && 'rotate-180')} />
+      </button>
+      {open ? (
+        <div
+          role="menu"
+          className="animate-menu-in absolute right-0 top-11 z-40 w-[240px] origin-top-right overflow-hidden rounded-2xl border border-slate-200 bg-white py-1 shadow-2xl"
+        >
+          <div className="flex items-center gap-2.5 border-b border-slate-100 px-3 py-2.5">
+            <Avatar user={user} size={32} />
+            <div className="min-w-0">
+              <p className="flex items-center gap-1 truncate text-[12.5px] font-semibold text-slate-800">
+                {user.displayName}
+                {isCeo ? <Hammer size={11} className="shrink-0 text-amber-500" /> : null}
+              </p>
+              <p className="truncate text-[11px] text-slate-500">@{user.username}</p>
+            </div>
+          </div>
+          <Link
+            role="menuitem"
+            to={`/u/${user.username}`}
+            onClick={() => setOpen(false)}
+            className={cx(item, 'text-slate-700 hover:bg-slate-50')}
+          >
+            <UserIcon size={14} /> My profile
+          </Link>
+          <Link
+            role="menuitem"
+            to={`/u/${user.username}/followers`}
+            onClick={() => setOpen(false)}
+            className={cx(item, 'text-slate-700 hover:bg-slate-50')}
+          >
+            <Users size={14} /> Followers &amp; following
+          </Link>
+          <Link
+            role="menuitem"
+            to="/settings"
+            onClick={() => setOpen(false)}
+            className={cx(item, 'text-slate-700 hover:bg-slate-50')}
+          >
+            <SettingsIcon size={14} /> Settings
+          </Link>
+          {isCeo ? (
+            <Link
+              role="menuitem"
+              to="/admin"
+              onClick={() => setOpen(false)}
+              className={cx(item, 'font-semibold text-amber-700 hover:bg-amber-50')}
+            >
+              <Hammer size={14} /> Admin Panel
+            </Link>
+          ) : null}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={async () => {
+              setOpen(false);
+              await logout();
+              navigate('/login');
+            }}
+            className={cx(item, 'w-full text-rose-600 hover:bg-rose-50')}
+          >
+            <LogOut size={14} /> Sign out
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 export default function AppShell({ children }) {
@@ -451,13 +547,13 @@ export default function AppShell({ children }) {
                   <Hammer size={16} />
                 </Link>
               ) : null}
-              <Link to={`/u/${user?.username || ''}`} className="hidden sm:block">
-                <Avatar user={user} size={34} ring />
-              </Link>
+              <ProfileMenu />
             </div>
           </div>
         </header>
-        <main className="px-3 py-4 sm:px-5 sm:py-5">{children}</main>
+        <main key={location.pathname} className="animate-page-in px-3 py-4 sm:px-5 sm:py-5">
+          {children}
+        </main>
       </div>
       <FloatingLive />
     </div>
