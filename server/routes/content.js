@@ -7,8 +7,8 @@ import {
   fetchPosts,
   getPost,
   postView,
-  friendIds,
-  clampInt,
+  followState,
+  creditCoins,
 } from '../helpers.js';
 
 const router = Router();
@@ -90,6 +90,15 @@ router.post('/posts/:id/like', requireAuth, (req, res) => {
     if (Number(post.user_id) !== Number(req.userId)) {
       const me = get('SELECT display_name FROM users WHERE id = ?', [req.userId]);
       notify(post.user_id, req.userId, 'like', `${me.display_name} liked your post.`, '/');
+      // 1 coin per unique liker per post — the reward ref makes it idempotent.
+      creditCoins({
+        userId: post.user_id,
+        amount: 1,
+        kind: 'like_reward',
+        note: 'Like received on your content',
+        fromUserId: req.userId,
+        ref: `like:${post.id}:${req.userId}`,
+      });
     }
   }
   res.json({ post: getPost(post.id, req.userId) });
