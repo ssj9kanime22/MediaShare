@@ -18,7 +18,7 @@ function supported() {
   return typeof window !== 'undefined' && typeof window.RTCPeerConnection === 'function';
 }
 
-export function useGuestRtc({ streamId, userId, isHost, guests }) {
+export function useGuestRtc({ streamId, userId, isHost, guests, hostId }) {
   const [local, setLocal] = useState(null);
   const [remote, setRemote] = useState(null);
   const [micOn, setMicOn] = useState(true);
@@ -189,7 +189,7 @@ export function useGuestRtc({ streamId, userId, isHost, guests }) {
         }
         const peerId = signal.from;
         if (isHost && peerId !== acceptedGuestId) continue;
-        if (!isHost && peerId !== Number(myGuestHostId())) continue;
+        if (!isHost && peerId !== Number(hostId)) continue;
 
         const pc = ensurePeer(peerId);
         try {
@@ -218,7 +218,7 @@ export function useGuestRtc({ streamId, userId, isHost, guests }) {
       stopped = true;
       window.clearInterval(timer);
     };
-  }, [local, isHost, acceptedGuestId, myGuest, ensurePeer, sendSignal, streamId]);
+  }, [local, isHost, acceptedGuestId, myGuest, ensurePeer, sendSignal, streamId, hostId]);
 
   useEffect(() => () => {
     localRef.current?.getTracks().forEach((track) => track.stop());
@@ -263,11 +263,3 @@ export function useGuestRtc({ streamId, userId, isHost, guests }) {
   };
 }
 
-/** The host id is read from the page payload; kept in a ref-free helper for clarity. */
-let hostIdCache = null;
-export function setHostId(id) {
-  hostIdCache = id;
-}
-function myGuestHostId() {
-  return hostIdCache;
-}
