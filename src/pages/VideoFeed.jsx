@@ -1,241 +1,326 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Eye, Heart, MessageCircle, Play, Upload, Video } from 'lucide-react';
-import { api } from '../lib/api.js';
-import { useFetch } from '../lib/useApi.js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  Clapperboard,
+  Eye,
+  Flame,
+  Image as ImageIcon,
+  Play,
+  Plus,
+  Search,
+  Sparkles,
+  ThumbsUp,
+  Upload,
+  Video,
+} from 'lucide-react';
+import { api, uploadFile } from '../lib/api.js';
+import { useAuth } from '../lib/auth.jsx';
+import { Avatar, Button, Card, EmptyState, Modal, Spinner, cx, inputClass, useToast } from '../components/ui.jsx';
 import { formatCount, timeAgo } from '../lib/format.js';
-import Composer from '../components/Composer.jsx';
-import PostCard from '../components/PostCard.jsx';
-import Segmented from '../components/Segmented.jsx';
-import { Avatar, Button, Card, EmptyState, Modal, Spinner, cx, useToast } from '../components/ui.jsx';
+
+const CATEGORIES = [
+  { id: 'all', label: 'All', icon: Flame },
+  { id: 'video', label: 'Videos', icon: Clapperboard },
+  { id: 'reel', label: 'Shorts', icon: Sparkles },
+  { id: 'post', label: 'Photos', icon: ImageIcon },
+];
 
 export default function VideoFeed() {
-  const [params, setParams] = useSearchParams();
+  const { user } = useAuth();
+  const toast = useToast();
   const navigate = useNavigate();
-  const [scope, setScope] = useState('all');
-  const [posts, setPosts] = useState([]);
-  const [active, setActive] = useState(null);
+  const [kind, setKind] = useState('all');
+  const [query, setQuery] = useState('');
+  const [term, setTerm] = useState('');
+  const [posts, setPosts] = useState(null);
   const [uploadOpen, setUploadOpen] = useState(false);
-  const feed = useFetch(`/posts?kind=video&scope=${scope}`, [scope]);
-  const focusId = params.get('focus');
+  const [busy, setBusy] = useState(false);
+  const [file, setFile] = useState(null);
+  const [caption, setCaption] = useState('');
+  const [asShort, setAsShort] = useState(false);
+  const fileRef = useRef(null);
+
+  const load = useCallback(async () => {
+    const params = new URLSearchParams({ kind, limit: '40' });
+    if (term) params.set('q', term);
+    try {
+      const data = await api(`/posts?${params.toString()}`);
+      setPosts(data.posts || []);
+    } catch (error) {
+      toast.push(error.message, 'error');
+      setPosts([]);
+    }
+  }, [kind, term, toast]);
 
   useEffect(() => {
-    if (feed.data?.posts) setPosts(feed.data.posts);
-  }, [feed.data]);
+    load();
+  }, [load]);
 
-  useEffect(() => {
-    if (!focusId) return;
-    const match = posts.find((p) => String(p.id) === String(focusId));
-    if (match) setActive(match);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusId, posts.length]);
+  const { shorts, longs } = useMemo(() => {
+    const list = posts || [];
+    return {
+      shorts: list.filter((p) => p.kind === 'reel' || (p.mediaType === 'video' && p.duration > 0 && p.duration <= 60)),
+      longs: list.filter((p) => !(p.kind === 'reel' || (p.mediaType === 'video' && p.duration > 0 && p.duration <= 60))),
+    };
+  }, [posts]);
 
-  const hero = useMemo(() => posts[0], [posts]);
-  const rest = useMemo(() => posts.slice(1), [posts]);
-
-  function open(post) {
-    setActive(post);
-    setParams({ focus: String(post.id) }, { replace: true });
-    api(`/posts/${post.id}/view`, { method: 'POST' }).catch(() => {});
-    setPosts((prev) => prev.map((p) => (p.id === post.id ? { ...p, views: (p.views || 0) + 1 } : p)));
+  async function toggleLike(post) {
+    try {
+      const data = await api(`/posts/${post.id}/like`, { method: 'POST' });
+      setPosts((prev) =>
+        (prev || []).map((p) =>
+          p.id === post.id ? { ...p, liked: data.liked, likeCount: data.likeCount ?? (data.liked ? p.likeCount + 1 : p.likeCount - 1) } : p,
+        ),
+      );
+    } catch (error) {
+      toast.push(error.message, 'error');
+    }
   }
 
-  function close() {
-    setActive(null);
-    setParams({}, { replace: true });
+  async function publish(event) {
+    event.preventDefault();
+    if (!file) {
+      toast.push('Choose a photo or video first.', 'error');
+      return;
+    }
+    setBusy(true);
+    try {
+      const uploaded = await uploadFile(file);
+      const kindToPost = uploaded.mediaType === 'video' ? (asShort ? 'reel' : 'video') : 'post';
+      const data = await api('/posts', {
+        method: 'POST',
+        body: {
+          content: caption,
+          mediaUrl: uploaded.url,
+          mediaType: uploaded.mediaType,
+          thumbnailUrl: uploaded.url,
+          kind: kindToPost,
+          duration: uploaded.duration || 0,
+        },
+      });
+      toast.push('Published to your feed.', 'success');
+      setUploadOpen(false);
+      setFile(null);
+      setCaption('');
+      setAsShort(false);
+      await load();
+      if (data.post?.id) navigate(`/watch/${data.post.id}`);
+    } catch (error) {
+      toast.push(error.message, 'error');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-lg font-semibold tracking-tight text-slate-900">Video feed</h1>
-          <p className="text-[12.5px] text-slate-500">Short clips and long-form videos from your circle.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Segmented
-            value={scope}
-            onChange={setScope}
-            options={[
-              { id: 'all', label: 'For you' },
-              { id: 'following', label: 'Following' },
-              { id: 'mine', label: 'Mine' },
-            ]}
-          />
-          <Button onClick={() => setUploadOpen(true)}>
+    <div className="space-y-6">
+      <Card className="p-4 sm:p-5">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <div className="flex items-center gap-2.5">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-soft">
+              <Clapperboard size={18} />
+            </span>
+            <div>
+              <h1 className="text-[17px] font-bold text-slate-900">Video Feed</h1>
+              <p className="text-[11.5px] text-slate-500">Watch, upload and share with the MediaShare community</p>
+            </div>
+          </div>
+          <form
+            onSubmit={(e) => { e.preventDefault(); setTerm(query.trim()); }}
+            className="relative flex-1 lg:mx-4"
+          >
+            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search videos, creators and photos"
+              aria-label="Search videos"
+              className={cx(inputClass, 'h-10 pl-9')}
+            />
+          </form>
+          <Button onClick={() => setUploadOpen(true)} className="shrink-0">
             <Upload size={15} /> Upload
           </Button>
         </div>
-      </div>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {CATEGORIES.map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => setKind(cat.id)}
+              className={cx(
+                'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-semibold transition',
+                kind === cat.id
+                  ? 'bg-gradient-to-r from-brand-500 to-brand-600 text-white shadow-soft'
+                  : 'bg-slate-100 text-slate-600 hover:bg-brand-50 hover:text-brand-700',
+              )}
+            >
+              <cat.icon size={13} /> {cat.label}
+            </button>
+          ))}
+          {term ? (
+            <button
+              type="button"
+              onClick={() => { setTerm(''); setQuery(''); }}
+              className="rounded-full bg-slate-100 px-3 py-1.5 text-[11.5px] font-semibold text-slate-600 hover:bg-slate-200"
+            >
+              Clear “{term}”
+            </button>
+          ) : null}
+        </div>
+      </Card>
 
-      {feed.loading ? (
+      {posts === null ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[0, 1, 2, 3, 4, 5].map((i) => (
-            <Card key={i} className="h-64 animate-pulse bg-slate-50/60" />
+            <div key={i} className="h-64 animate-pulse rounded-2xl bg-slate-100" />
           ))}
         </div>
-      ) : null}
-
-      {!feed.loading && !posts.length ? (
-        <Card>
-          <EmptyState
-            icon={Video}
-            title="No videos yet"
-            description="Upload your first clip and it will appear in the video feed."
-            action={
-              <Button size="sm" onClick={() => setUploadOpen(true)}>
-                <Upload size={14} /> Upload a video
-              </Button>
-            }
-          />
-        </Card>
-      ) : null}
-
-      {hero ? (
-        <Card className="overflow-hidden">
-          <div className="grid md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-            <button type="button" onClick={() => open(hero)} className="group relative aspect-video w-full overflow-hidden bg-slate-900">
-              {hero.thumbnailUrl ? (
-                <img
-                  src={hero.thumbnailUrl}
-                  alt={hero.content || 'Featured video'}
-                  className="h-full w-full object-cover opacity-90 transition duration-500 group-hover:scale-[1.02] group-hover:opacity-100"
-                />
-              ) : (
-                <div className="grid h-full place-items-center bg-gradient-to-br from-brand-400 to-brand-700 text-white">
-                  <Video size={34} />
-                </div>
-              )}
-              <span className="absolute inset-0 grid place-items-center">
-                <span className="grid h-14 w-14 place-items-center rounded-full bg-white/95 text-brand-600 shadow-lg transition group-hover:scale-105">
-                  <Play size={22} className="ml-0.5" fill="currentColor" />
-                </span>
-              </span>
-            </button>
-            <div className="flex flex-col justify-between p-5">
-              <div>
-                <p className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700">
-                  Featured
-                </p>
-                <h2 className="mt-2.5 line-clamp-2 text-[15.5px] font-semibold leading-snug text-slate-900">
-                  {hero.content || 'Untitled video'}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => navigate(`/profile/${hero.author?.username}`)}
-                  className="mt-3 flex items-center gap-2.5 text-left"
-                >
-                  <Avatar user={hero.author} size={34} />
-                  <span>
-                    <span className="block text-[12.5px] font-semibold text-slate-900">{hero.author?.displayName}</span>
-                    <span className="block text-[11px] text-slate-400">{timeAgo(hero.createdAt)}</span>
-                  </span>
-                </button>
+      ) : posts.length === 0 ? (
+        <EmptyState
+          icon={Video}
+          title="Nothing here yet"
+          description={term ? 'No videos match that search. Try a different term.' : 'Be the first to upload a video or photo.'}
+          action={<Button onClick={() => setUploadOpen(true)}><Plus size={15} /> Upload media</Button>}
+        />
+      ) : (
+        <>
+          {shorts.length ? (
+            <section>
+              <div className="mb-2.5 flex items-center gap-2">
+                <Sparkles size={15} className="text-brand-500" />
+                <h2 className="text-[14px] font-bold text-slate-900">Shorts</h2>
+                <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10.5px] font-semibold text-brand-700">{shorts.length}</span>
               </div>
-              <div className="mt-4 flex items-center gap-4 text-[12px] text-slate-500">
-                <span className="inline-flex items-center gap-1.5">
-                  <Eye size={14} /> {formatCount(hero.views)} views
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Heart size={14} /> {formatCount(hero.likeCount)}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <MessageCircle size={14} /> {formatCount(hero.commentCount)}
-                </span>
+              <div className="flex gap-3 overflow-x-auto pb-2">
+                {shorts.map((post) => (
+                  <Link
+                    key={post.id}
+                    to={`/watch/${post.id}`}
+                    className="group relative w-[150px] shrink-0 overflow-hidden rounded-2xl bg-slate-900 shadow-soft transition hover:-translate-y-0.5"
+                  >
+                    <div className="aspect-[9/16] w-full">
+                      {post.mediaType === 'video' ? (
+                        <video src={post.mediaUrl} className="h-full w-full object-cover opacity-90" muted playsInline preload="metadata" />
+                      ) : (
+                        <img src={post.mediaUrl} alt="" className="h-full w-full object-cover opacity-90" />
+                      )}
+                    </div>
+                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-2">
+                      <p className="line-clamp-2 text-[11px] font-semibold text-white">{post.content || 'Short'}</p>
+                      <p className="mt-0.5 flex items-center gap-1 text-[10px] text-white/80">
+                        <Eye size={10} /> {formatCount(post.views)}
+                      </p>
+                    </div>
+                    <span className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-black/50 text-white">
+                      <Play size={12} fill="currentColor" strokeWidth={0} />
+                    </span>
+                  </Link>
+                ))}
               </div>
+            </section>
+          ) : null}
+
+          <section>
+            <div className="mb-2.5 flex items-center gap-2">
+              <Flame size={15} className="text-brand-500" />
+              <h2 className="text-[14px] font-bold text-slate-900">Recommended</h2>
             </div>
-          </div>
-        </Card>
-      ) : null}
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {rest.map((post) => (
-          <VideoCard key={post.id} post={post} onOpen={() => open(post)} />
-        ))}
-      </div>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {longs.map((post) => (
+                <article key={post.id} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card transition hover:-translate-y-0.5 hover:shadow-lg">
+                  <Link to={`/watch/${post.id}`} className="relative block aspect-video overflow-hidden bg-slate-900">
+                    {post.mediaType === 'video' ? (
+                      <video src={post.mediaUrl} className="h-full w-full object-cover" muted playsInline preload="metadata" />
+                    ) : (
+                      <img src={post.mediaUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
+                    )}
+                    <span className="absolute inset-0 grid place-items-center bg-black/0 transition group-hover:bg-black/20">
+                      <span className="grid h-11 w-11 place-items-center rounded-full bg-white/95 text-brand-600 opacity-0 shadow-lg transition group-hover:opacity-100">
+                        <Play size={18} fill="currentColor" strokeWidth={0} />
+                      </span>
+                    </span>
+                    {post.duration ? (
+                      <span className="absolute bottom-2 right-2 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                        {Math.floor(post.duration / 60)}:{String(Math.floor(post.duration % 60)).padStart(2, '0')}
+                      </span>
+                    ) : null}
+                  </Link>
+                  <div className="flex gap-2.5 p-3">
+                    <Link to={`/profile/${post.author.username}`} className="shrink-0">
+                      <Avatar user={post.author} size="sm" />
+                    </Link>
+                    <div className="min-w-0 flex-1">
+                      <Link to={`/watch/${post.id}`} className="line-clamp-2 text-[12.5px] font-semibold leading-snug text-slate-900 hover:text-brand-700">
+                        {post.content || 'Untitled upload'}
+                      </Link>
+                      <p className="mt-1 truncate text-[11px] text-slate-500">
+                        {post.author.displayName}
+                        {post.author.isBot ? <span className="ml-1 rounded bg-slate-100 px-1 text-[9.5px] font-bold uppercase text-slate-500">bot</span> : null}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {formatCount(post.views)} views · {timeAgo(post.createdAt)}
+                      </p>
+                      <div className="mt-1.5 flex items-center gap-3 text-[11px] text-slate-500">
+                        <button
+                          type="button"
+                          onClick={() => toggleLike(post)}
+                          className={cx('inline-flex items-center gap-1 hover:text-brand-600', post.liked && 'font-semibold text-brand-600')}
+                        >
+                          <ThumbsUp size={12} /> {formatCount(post.likeCount)}
+                        </button>
+                        <span className="inline-flex items-center gap-1">
+                          <Eye size={12} /> {formatCount(post.commentCount)} comments
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
 
       <Modal
-        open={Boolean(active)}
-        onClose={close}
-        title={active?.content || 'Video'}
-        description={active ? `${active.author?.displayName} · ${timeAgo(active.createdAt)}` : undefined}
-        size="lg"
+        open={uploadOpen}
+        onClose={() => setUploadOpen(false)}
+        title="Upload to MediaShare"
+        description="Share a photo, a long video or a short clip."
+        footer={(
+          <>
+            <Button variant="ghost" onClick={() => setUploadOpen(false)}>Cancel</Button>
+            <Button onClick={publish} disabled={busy}>{busy ? <Spinner size="sm" /> : <Upload size={15} />} Publish</Button>
+          </>
+        )}
       >
-        {active ? <VideoPlayer post={active} /> : null}
-      </Modal>
-
-      <Modal open={uploadOpen} onClose={() => setUploadOpen(false)} title="Upload a video" description="Share a clip with the community." size="md">
-        <Composer
-          defaultKind="video"
-          compact
-          onCreated={(post) => {
-            setUploadOpen(false);
-            setPosts((prev) => [post, ...prev]);
-          }}
-        />
-      </Modal>
-    </div>
-  );
-}
-
-function VideoCard({ post, onOpen }) {
-  return (
-    <Card className="group overflow-hidden transition hover:shadow-cardHover">
-      <button type="button" onClick={onOpen} className="relative block aspect-video w-full overflow-hidden bg-slate-900">
-        {post.thumbnailUrl ? (
-          <img
-            src={post.thumbnailUrl}
-            alt={post.content || 'Video thumbnail'}
-            className="h-full w-full object-cover opacity-90 transition duration-500 group-hover:scale-105 group-hover:opacity-100"
+        <form onSubmit={publish} className="space-y-3">
+          <input
+            ref={fileRef}
+            type="file"
+            accept="video/*,image/*"
+            onChange={(e) => setFile(e.target.files?.[0] || null)}
+            className="w-full rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-6 text-[12px] text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-gradient-to-r file:from-brand-500 file:to-brand-600 file:px-3 file:py-1.5 file:text-[11.5px] file:font-semibold file:text-white"
           />
-        ) : (
-          <div className="grid h-full place-items-center bg-gradient-to-br from-slate-800 to-slate-900 text-slate-300">
-            <Video size={26} />
-          </div>
-        )}
-        <span className="absolute inset-0 grid place-items-center">
-          <span className="grid h-11 w-11 place-items-center rounded-full bg-white/90 text-brand-600 shadow transition group-hover:scale-105">
-            <Play size={17} className="ml-0.5" fill="currentColor" />
-          </span>
-        </span>
-        <span className="absolute bottom-2 right-2 rounded-md bg-slate-900/75 px-1.5 py-0.5 text-[10.5px] font-medium text-white">
-          {formatCount(post.views)} views
-        </span>
-      </button>
-      <div className="p-3.5">
-        <p className="line-clamp-2 text-[13px] font-semibold leading-snug text-slate-900">{post.content || 'Untitled video'}</p>
-        <div className="mt-2.5 flex items-center justify-between">
-          <span className="flex min-w-0 items-center gap-2">
-            <Avatar user={post.author} size={24} />
-            <span className="truncate text-[11.5px] text-slate-500">{post.author?.displayName}</span>
-          </span>
-          <span className="flex shrink-0 items-center gap-2.5 text-[11px] text-slate-400">
-            <span className="inline-flex items-center gap-1">
-              <Heart size={12} /> {formatCount(post.likeCount)}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <MessageCircle size={12} /> {formatCount(post.commentCount)}
-            </span>
-          </span>
-        </div>
-      </div>
-    </Card>
-  );
-}
-
-function VideoPlayer({ post }) {
-  const ref = useRef(null);
-  return (
-    <div className="space-y-3">
-      <div className="overflow-hidden rounded-xl bg-black">
-        {post.mediaUrl ? (
-          <video ref={ref} src={post.mediaUrl} controls autoPlay playsInline className="max-h-[62vh] w-full" />
-        ) : (
-          <div className="grid aspect-video place-items-center text-slate-400">This post has no video file.</div>
-        )}
-      </div>
-      <p className="whitespace-pre-wrap text-[13.5px] leading-relaxed text-slate-700">{post.content}</p>
-      <PostCard post={post} compact />
+          <p className="text-[11px] text-slate-500">Files up to 8 MB. MP4, WEBM and MOV play directly in the browser.</p>
+          <textarea
+            value={caption}
+            onChange={(e) => setCaption(e.target.value)}
+            rows={3}
+            placeholder="Write a caption…"
+            className={inputClass}
+          />
+          <label className="flex items-center gap-2 text-[12px] font-medium text-slate-600">
+            <input type="checkbox" checked={asShort} onChange={(e) => setAsShort(e.target.checked)} className="h-4 w-4 accent-brand-500" />
+            Publish as a Short
+          </label>
+          {file ? (
+            <p className="rounded-lg bg-brand-50 px-3 py-2 text-[11.5px] font-medium text-brand-700">
+              Selected: {file.name} · {Math.round(file.size / 1024)} KB
+            </p>
+          ) : null}
+        </form>
+      </Modal>
     </div>
   );
 }
