@@ -11,6 +11,7 @@ import mediaRouter from './routes/media.js';
 import editorRouter from './routes/editor.js';
 import rewardsRouter from './routes/rewards.js';
 import adminRouter from './routes/admin.js';
+import livePlusRouter from './routes/liveplus.js';
 import { getUserById, banPayload } from './helpers.js';
 
 const PORT = Number(process.env.PORT) || 4000;
@@ -38,6 +39,7 @@ app.use('/api', mediaRouter);
 app.use('/api', editorRouter);
 app.use('/api', rewardsRouter);
 app.use('/api', adminRouter);
+app.use('/api', livePlusRouter);
 
 // Active bans are enforced for every API call except the ones needed to show the
 // ban screen, sign out, or acknowledge a jumpscare.
