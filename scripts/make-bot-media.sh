@@ -14,12 +14,12 @@ done
 
 # n | c0 | c1 | seconds | audio root | title
 themes=(
-  "4|0x2b0b12|0xf97316|15|196|Blade of Dawn"
-  "5|0x3b2a17|0xd9a44a|20|147|The Salt Road, 1402"
-  "6|0x06131f|0x22d3ee|13|262|Ranked Clutch"
-  "7|0x0b1f3a|0x93c5fd|18|330|Why Stars Twinkle"
-  "8|0x140b22|0x8b5cf6|22|110|The Empty Hallway"
-  "9|0x12200f|0xfacc15|16|175|Forest Morning"
+  "4|0x2b0b12|0xf97316|8|196|Blade of Dawn"
+  "5|0x3b2a17|0xd9a44a|10|147|The Salt Road, 1402"
+  "6|0x06131f|0x22d3ee|7|262|Ranked Clutch"
+  "7|0x0b1f3a|0x93c5fd|9|330|Why Stars Twinkle"
+  "8|0x140b22|0x8b5cf6|11|110|The Empty Hallway"
+  "9|0x12200f|0xfacc15|8|175|Forest Morning"
 )
 
 for entry in "${themes[@]}"; do
@@ -39,7 +39,7 @@ for entry in "${themes[@]}"; do
       -f lavfi -i "gradients=s=${SIZE}:c0=${c0}:c1=${c1}:x0=0:y0=0:x1=${W}:y1=${H}:d=${secs}:speed=0.08" \
       -f lavfi -i "aevalsrc=0.18*sin(2*PI*${root}*t)+0.10*sin(2*PI*$((root * 3 / 2))*t)+0.06*sin(2*PI*$((root * 2))*t):d=${secs}:s=44100" \
       -vf "$VF" -af "afade=t=in:st=0:d=1.2,afade=t=out:st=$((secs - 1)):d=1,volume=0.9" \
-      -c:v libx264 -preset veryfast -crf 31 -pix_fmt yuv420p -r 24 \
+      -c:v libx264 -preset ultrafast -crf 34 -pix_fmt yuv420p -r 15 \
       -c:a aac -b:a 96k -shortest -movflags +faststart "$OUTFILE"
   done
 
