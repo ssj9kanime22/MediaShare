@@ -132,6 +132,12 @@ async function run() {
   assert.ok(postId, 'created post has an id');
   record('create post', `id ${postId}`);
 
+  // Regression: the video player and permalinks depend on fetching one post by id.
+  const fetched = await request('GET', `/api/posts/${postId}`);
+  assert.equal(fetched.status, 200, `single post fetch should succeed (got ${fetched.status}: ${fetched.text.slice(0, 160)})`);
+  assert.equal(Number(fetched.json?.post?.id), Number(postId), 'single post route returns the requested post');
+  record('fetch single post', `id ${postId}`);
+
   const liked = await request('POST', `/api/posts/${postId}/like`);
   assert.equal(liked.status, 200);
   assert.equal(liked.json?.post?.liked, true, 'like toggles on');
