@@ -9,6 +9,7 @@ import {
   postView,
   followState,
   creditCoins,
+  clampInt,
 } from '../helpers.js';
 
 const router = Router();
