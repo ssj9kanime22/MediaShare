@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { all, get, run } from '../db.js';
 import { requireAuth } from '../auth.js';
+import { botTick, demoBurst } from '../liveBots.js';
 import {
   publicUser,
   notify,
@@ -634,8 +635,13 @@ router.get('/live/:id', requireAuth, (req, res) => {
     [req.params.id],
   );
   if (!stream) return res.status(404).json({ error: 'Stream not found' });
+
+  // AI bot viewers join and chat only while the stream is actually being watched.
+  botTick(stream.id);
+  if (stream.demo_on) demoBurst(stream.id);
+
   const chat = all(
-    `SELECT m.*, u.username, u.display_name, u.avatar_url FROM live_messages m JOIN users u ON u.id = m.user_id
+    `SELECT m.*, u.username, u.display_name, u.avatar_url, u.is_bot FROM live_messages m JOIN users u ON u.id = m.user_id
      WHERE m.stream_id = ? ORDER BY m.created_at DESC LIMIT 60`,
     [stream.id],
   ).reverse();
@@ -655,7 +661,14 @@ router.get('/live/:id', requireAuth, (req, res) => {
       id: Number(m.id),
       body: m.body,
       createdAt: m.created_at,
-      user: { id: Number(m.user_id), username: m.username, displayName: m.display_name, avatarUrl: m.avatar_url },
+      isDemo: Boolean(m.is_demo),
+      user: {
+        id: Number(m.user_id),
+        username: m.username,
+        displayName: m.display_name,
+        avatarUrl: m.avatar_url,
+        isBot: Boolean(m.is_bot),
+      },
     })),
     gifts: gifts.map((g) => ({
       id: Number(g.id),
@@ -663,14 +676,29 @@ router.get('/live/:id', requireAuth, (req, res) => {
       giftId: g.gift_id || null,
       coins: Number(g.coins),
       createdAt: g.created_at,
+      isDemo: Boolean(g.is_demo),
       user: { username: g.username, displayName: g.display_name, avatarUrl: g.avatar_url },
     })),
     guests: guests.map((g) => ({
       id: Number(g.id),
       status: g.status,
+      micOn: Boolean(g.mic_on),
+      camOn: Boolean(g.cam_on),
       user: { id: Number(g.user_id), username: g.username, displayName: g.display_name, avatarUrl: g.avatar_url },
     })),
     giftCatalog: giftCatalog(),
+    demoOn: Boolean(stream.demo_on),
+    demoViewers: Number(stream.demo_viewers || 0),
+    promoImpressions: Number(stream.promo_impressions || 0),
+    promoNextAt: stream.promo_next_at || null,
+    aiViewers: Number(
+      get(
+        `SELECT COUNT(DISTINCT m.user_id) AS n FROM live_messages m
+         JOIN users u ON u.id = m.user_id
+         WHERE m.stream_id = ? AND m.is_demo = 0 AND u.is_bot = 1`,
+        [stream.id],
+      )?.n || 0,
+    ),
   });
 });
 
