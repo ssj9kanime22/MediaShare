@@ -11,6 +11,7 @@ import {
   banPayload,
   isCeo,
   followCounts,
+  followState,
   touchPresence,
   PRIVACY_OPTIONS,
 } from '../helpers.js';
@@ -212,7 +213,7 @@ router.get('/users/:username', requireAuth, (req, res) => {
     user: publicUser(row),
     stats,
     friendState: friendState(req.userId, row.id),
-    followState: followCounts(row.id).followers >= 0 ? followStateFor(req.userId, row.id) : null,
+    followState: followState(req.userId, row.id),
     isSelf: Number(req.userId) === Number(row.id),
     privacy: Number(req.userId) === Number(row.id)
       ? { canCall: row.can_call || 'friends', canMessage: row.can_message || 'friends' }

@@ -8,6 +8,9 @@ import contentRouter from './routes/content.js';
 import socialRouter from './routes/social.js';
 import economyRouter from './routes/economy.js';
 import mediaRouter from './routes/media.js';
+import rewardsRouter from './routes/rewards.js';
+import adminRouter from './routes/admin.js';
+import { getUserById, banPayload } from './helpers.js';
 
 const PORT = Number(process.env.PORT) || 4000;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -31,6 +34,25 @@ app.use('/api', contentRouter);
 app.use('/api', socialRouter);
 app.use('/api', economyRouter);
 app.use('/api', mediaRouter);
+app.use('/api', rewardsRouter);
+app.use('/api', adminRouter);
+
+// Active bans are enforced for every API call except the ones needed to show the
+// ban screen, sign out, or acknowledge a jumpscare.
+const BAN_EXEMPT = new Set([
+  '/api/auth/me',
+  '/api/auth/logout',
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/health',
+  '/api/jumpscare/ack',
+]);
+app.use('/api', (req, res, next) => {
+  if (!req.userId || BAN_EXEMPT.has(req.path)) return next();
+  const ban = banPayload(getUserById(req.userId));
+  if (!ban) return next();
+  return res.status(403).json({ error: 'You are banned from MediaShare.', banned: ban });
+});
 
 app.use(
   '/uploads',
