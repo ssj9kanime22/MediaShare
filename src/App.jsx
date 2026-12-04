@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import AppShell from './components/AppShell.jsx';
+import { LiveFloatProvider } from './lib/liveFloat.jsx';
 import { useAuth } from './lib/auth.jsx';
 import Login from './pages/Login.jsx';
 import Home from './pages/Home.jsx';
@@ -37,7 +38,11 @@ function RequireAuth({ children }) {
   const location = useLocation();
   if (loading) return <Splash />;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  return <AppShell>{children}</AppShell>;
+  return (
+    <LiveFloatProvider>
+      <AppShell>{children}</AppShell>
+    </LiveFloatProvider>
+  );
 }
 
 export default function App() {
