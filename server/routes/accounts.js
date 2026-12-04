@@ -8,7 +8,13 @@ import {
   getUserById,
   getUserByUsername,
   clampInt,
+  banPayload,
+  isCeo,
+  followCounts,
+  touchPresence,
+  PRIVACY_OPTIONS,
 } from '../helpers.js';
+import { grantLoginReward } from './rewards.js';
 
 const router = Router();
 const USERNAME_RE = /^[a-z0-9._]{3,24}$/;
@@ -30,8 +36,18 @@ function sessionPayload(userId) {
     `SELECT COUNT(*) AS n FROM friendships WHERE addressee_id = ? AND status = 'pending'`,
     [userId],
   );
+  const following = followCounts(userId);
   return {
     user: publicUser(row),
+    privacy: {
+      canCall: row.can_call || 'friends',
+      canMessage: row.can_message || 'friends',
+    },
+    banned: banPayload(row),
+    isCeo: isCeo(row),
+    jumpscareAt: row.jumpscare_at || null,
+    followerCount: following.followers,
+    followingCount: following.following,
     unreadNotifications: Number(unreadNotifications?.n ?? 0),
     unreadMessages: Number(unreadMessages?.n ?? 0),
     friendRequests: Number(friendRequests?.n ?? 0),
@@ -99,8 +115,10 @@ router.post('/auth/login', (req, res) => {
   if (!row || !verifyPassword(password, row.password_hash)) {
     return res.status(401).json({ error: 'Those credentials do not match our records.' });
   }
+  touchPresence(row.id);
+  const reward = grantLoginReward(row.id);
   setSessionCookie(res, row.id);
-  res.json(sessionPayload(row.id));
+  res.json({ ...sessionPayload(row.id), loginReward: reward?.awarded || 0 });
 });
 
 router.post('/auth/logout', (req, res) => {
@@ -112,7 +130,29 @@ router.get('/auth/me', (req, res) => {
   if (!req.userId) return res.status(401).json({ error: 'Not signed in' });
   const payload = sessionPayload(req.userId);
   if (!payload) return res.status(401).json({ error: 'Not signed in' });
+  touchPresence(req.userId);
   res.json(payload);
+});
+
+// Privacy: who may call / message me. Stored per user, enforced on the server.
+router.patch('/users/me/privacy', requireAuth, (req, res) => {
+  const body = req.body || {};
+  const updates = [];
+  const params = [];
+  if (body.canCall !== undefined) {
+    if (!PRIVACY_OPTIONS.includes(body.canCall)) return res.status(400).json({ error: 'Invalid call privacy option.' });
+    updates.push('can_call = ?');
+    params.push(body.canCall);
+  }
+  if (body.canMessage !== undefined) {
+    if (!PRIVACY_OPTIONS.includes(body.canMessage)) return res.status(400).json({ error: 'Invalid message privacy option.' });
+    updates.push('can_message = ?');
+    params.push(body.canMessage);
+  }
+  if (!updates.length) return res.status(400).json({ error: 'Nothing to update.' });
+  params.push(req.userId);
+  run(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`, params);
+  res.json(sessionPayload(req.userId));
 });
 
 router.patch('/users/me', requireAuth, (req, res) => {
@@ -165,12 +205,18 @@ router.get('/users/:username', requireAuth, (req, res) => {
       get('SELECT COUNT(*) AS n FROM likes l JOIN posts p ON p.id = l.post_id WHERE p.user_id = ?', [row.id])?.n ?? 0,
     ),
     views: Number(get('SELECT COALESCE(SUM(views), 0) AS n FROM posts WHERE user_id = ?', [row.id])?.n ?? 0),
+    followers: followCounts(row.id).followers,
+    following: followCounts(row.id).following,
   };
   res.json({
     user: publicUser(row),
     stats,
     friendState: friendState(req.userId, row.id),
+    followState: followCounts(row.id).followers >= 0 ? followStateFor(req.userId, row.id) : null,
     isSelf: Number(req.userId) === Number(row.id),
+    privacy: Number(req.userId) === Number(row.id)
+      ? { canCall: row.can_call || 'friends', canMessage: row.can_message || 'friends' }
+      : null,
   });
 });
 
