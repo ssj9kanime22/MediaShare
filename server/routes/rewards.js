@@ -20,7 +20,7 @@ export function grantLoginReward(userId) {
     return { awarded: 0, balance: Number(user.coins || 0) };
   }
   run('UPDATE users SET last_login_reward_at = ? WHERE id = ?', [new Date().toISOString(), userId]);
-  const result = creditCoins(userId, LOGIN_REWARD, 'reward', 'Daily login reward', 'login');
+  const result = creditCoins({ userId, amount: LOGIN_REWARD, kind: 'login_reward', note: 'Login reward' });
   return { awarded: LOGIN_REWARD, balance: result.balance };
 }
 
@@ -43,7 +43,7 @@ export function grantActivityReward(userId) {
   if (!check || check.last_activity_reward_at !== stamp) {
     return { awarded: 0, balance: Number(check?.coins || 0), nextInMs: ACTIVITY_INTERVAL_MS };
   }
-  const result = creditCoins(userId, ACTIVITY_REWARD, 'reward', 'Activity reward (5 minutes)', 'activity');
+  const result = creditCoins({ userId, amount: ACTIVITY_REWARD, kind: 'activity_reward', note: 'Activity reward (5 minutes)' });
   return { awarded: ACTIVITY_REWARD, balance: result.balance, nextInMs: ACTIVITY_INTERVAL_MS };
 }
 
