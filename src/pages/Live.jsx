@@ -150,6 +150,8 @@ function LiveDirectory() {
   );
 }
 
+import { LiveGuests } from '../components/LiveGuests';
+
 function LiveRoom({ streamId }) {
   const { user } = useAuth();
   const toast = useToast();
@@ -453,21 +455,7 @@ function LiveRoom({ streamId }) {
           </Card>
         ) : null}
 
-        {guests.length ? (
-          <Card className="p-3">
-            <p className="mb-2 text-[12px] font-bold text-slate-800">Guests</p>
-            <div className="flex flex-wrap gap-2">
-              {guests.map((g) => (
-                <span key={g.id} className={cx(
-                  'inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-semibold',
-                  g.status === 'accepted' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600',
-                )}>
-                  <Avatar user={g.user} size="xs" /> {g.user.displayName} · {g.status}
-                </span>
-              ))}
-            </div>
-          </Card>
-        ) : null}
+        <LiveGuests streamId={streamId} stream={stream} guests={guests} me={user} data={data} onRefresh={load} />
       </div>
 
       <div className="flex flex-col gap-3">
@@ -483,7 +471,13 @@ function LiveRoom({ streamId }) {
               <div key={m.id} className="flex gap-1.5">
                 <Avatar user={m.user} size="xs" />
                 <p className="min-w-0 text-[11.5px] leading-snug text-slate-700">
-                  <span className="font-semibold text-slate-900">{m.user.displayName}</span>{' '}
+                  <span className="font-semibold text-slate-900">{m.user.displayName}</span>
+                  {m.user.isBot ? (
+                    <span className="ml-1 rounded bg-brand-50 px-1 py-0.5 align-middle text-[9px] font-bold uppercase text-brand-700">AI</span>
+                  ) : null}
+                  {m.isDemo ? (
+                    <span className="ml-1 rounded bg-slate-100 px-1 py-0.5 align-middle text-[9px] font-bold uppercase text-slate-500">demo</span>
+                  ) : null}{' '}
                   <span className="break-words">{m.body}</span>
                 </p>
               </div>
@@ -512,7 +506,9 @@ function LiveRoom({ streamId }) {
                   <span>{giftCatalog.find((c) => c.id === g.giftId)?.icon || '🎁'}</span>
                   <span className="truncate font-semibold text-slate-800">{g.user.displayName}</span>
                   <span className="truncate">{g.gift}</span>
-                  <span className="ml-auto font-semibold text-brand-600">{g.coins}</span>
+                  <span className={cx('ml-auto font-semibold', g.isDemo ? 'text-slate-400' : 'text-brand-600')}>
+                    {g.isDemo ? 'demo' : g.coins}
+                  </span>
                 </div>
               ))}
             </div>
