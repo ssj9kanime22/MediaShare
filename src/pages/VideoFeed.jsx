@@ -267,7 +267,16 @@ export default function VideoFeed() {
                         <img src={post.mediaUrl} alt="" className="h-full w-full object-cover opacity-90" />
                       )}
                     </div>
-                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-2">
+                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/70 to-transparent p-2">
+                      <div className="mb-1 flex items-center gap-1.5">
+                        <Avatar user={post.author} size="xs" ring />
+                        <span className="truncate text-[10px] font-semibold text-white/95">
+                          {post.author?.displayName || post.author?.username || 'Creator'}
+                        </span>
+                        {post.author?.isBot ? (
+                          <span className="rounded bg-white/25 px-1 text-[8.5px] font-bold uppercase tracking-wide text-white">bot</span>
+                        ) : null}
+                      </div>
                       <p className="line-clamp-2 text-[11px] font-semibold text-white">{post.content || 'Short'}</p>
                       <p className="mt-0.5 flex items-center gap-1 text-[10px] text-white/80">
                         <Eye size={10} /> {formatCount(post.views)}
