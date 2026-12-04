@@ -180,6 +180,16 @@ CREATE TABLE IF NOT EXISTS live_guests (
   UNIQUE (stream_id, user_id)
 );
 
+CREATE TABLE IF NOT EXISTS live_signals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  stream_id INTEGER NOT NULL,
+  from_user INTEGER NOT NULL,
+  to_user INTEGER,
+  kind TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS games (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   slug TEXT NOT NULL UNIQUE,
@@ -417,6 +427,15 @@ const COLUMNS = [
   ['live_streams', 'mic_on', 'INTEGER NOT NULL DEFAULT 1'],
   ['live_streams', 'guest_invites', 'INTEGER NOT NULL DEFAULT 1'],
   ['live_gifts', 'gift_id', 'TEXT'],
+  ['live_gifts', 'is_demo', 'INTEGER NOT NULL DEFAULT 0'],
+  ['live_messages', 'is_demo', 'INTEGER NOT NULL DEFAULT 0'],
+  ['live_streams', 'demo_on', 'INTEGER NOT NULL DEFAULT 0'],
+  ['live_streams', 'demo_viewers', 'INTEGER NOT NULL DEFAULT 0'],
+  ['live_streams', 'last_bot_tick', 'TEXT'],
+  ['live_streams', 'promo_impressions', 'INTEGER NOT NULL DEFAULT 0'],
+  ['live_streams', 'promo_next_at', 'TEXT'],
+  ['live_guests', 'mic_on', 'INTEGER NOT NULL DEFAULT 1'],
+  ['live_guests', 'cam_on', 'INTEGER NOT NULL DEFAULT 1'],
   ['posts', 'visibility', "TEXT DEFAULT 'public'"],
   ['calls', 'session_id', 'INTEGER'],
 ];
