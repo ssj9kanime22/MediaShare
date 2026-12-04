@@ -32,6 +32,33 @@ router.get('/posts', requireAuth, (req, res) => {
   res.json({ posts });
 });
 
+// Single post lookup — the video player and permalinks depend on this route.
+router.get('/posts/:id', requireAuth, (req, res) => {
+  const id = clampInt(req.params.id, 1, Number.MAX_SAFE_INTEGER, 0);
+  if (!id) return res.status(400).json({ error: 'Invalid post id' });
+  const exists = get('SELECT id FROM posts WHERE id = ?', [id]);
+  if (!exists) return res.status(404).json({ error: 'Post not found' });
+  res.json({ post: getPost(id, req.userId) });
+});
+
+router.post('/posts/:id/report', requireAuth, (req, res) => {
+  const id = clampInt(req.params.id, 1, Number.MAX_SAFE_INTEGER, 0);
+  if (!id) return res.status(400).json({ error: 'Invalid post id' });
+  const post = get('SELECT id FROM posts WHERE id = ?', [id]);
+  if (!post) return res.status(404).json({ error: 'Post not found' });
+  const reason = String(req.body?.reason || '').trim().slice(0, 300) || 'Reported by a member';
+  const existing = get(
+    "SELECT 1 AS ok FROM reports WHERE reporter_id = ? AND target_type = 'post' AND target_id = ? AND status = 'open'",
+    [req.userId, id],
+  );
+  if (existing) return res.json({ ok: true, alreadyReported: true });
+  run(
+    "INSERT INTO reports (reporter_id, target_type, target_id, reason, status, created_at) VALUES (?, 'post', ?, ?, 'open', ?)",
+    [req.userId, id, reason, new Date().toISOString()],
+  );
+  res.json({ ok: true });
+});
+
 router.post('/posts', requireAuth, (req, res) => {
   const body = req.body || {};
   const content = String(body.content || '').trim().slice(0, 2000);
