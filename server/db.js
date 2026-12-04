@@ -235,6 +235,104 @@ CREATE TABLE IF NOT EXISTS reports (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS follows (
+  follower_id INTEGER NOT NULL,
+  following_id INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (follower_id, following_id)
+);
+
+CREATE TABLE IF NOT EXISTS message_reactions (
+  message_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  emoji TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (message_id, user_id, emoji)
+);
+
+CREATE TABLE IF NOT EXISTS message_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  message_id INTEGER NOT NULL,
+  reporter_id INTEGER NOT NULL,
+  reason TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS gift_catalog (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  coins INTEGER NOT NULL,
+  icon TEXT NOT NULL,
+  accent TEXT DEFAULT '#F97316',
+  sort_order INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS video_projects (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  data TEXT NOT NULL,
+  exported_url TEXT,
+  post_id INTEGER,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS call_sessions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  room TEXT NOT NULL UNIQUE,
+  kind TEXT NOT NULL DEFAULT 'video',
+  status TEXT NOT NULL DEFAULT 'ringing',
+  started_by INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  accepted_at TEXT,
+  ended_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS call_participants (
+  call_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'invited',
+  invited_by INTEGER,
+  mic_on INTEGER NOT NULL DEFAULT 1,
+  cam_on INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (call_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS call_signals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  call_id INTEGER NOT NULL,
+  from_user INTEGER NOT NULL,
+  to_user INTEGER,
+  kind TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS admin_audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  admin_id INTEGER NOT NULL,
+  admin_username TEXT NOT NULL,
+  target_id INTEGER,
+  target_username TEXT,
+  action TEXT NOT NULL,
+  detail TEXT DEFAULT '',
+  reason TEXT DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS reward_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  ref TEXT DEFAULT '',
+  amount INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  UNIQUE (user_id, kind, ref)
+);
+
 CREATE INDEX IF NOT EXISTS idx_posts_created ON posts (created_at);
 CREATE INDEX IF NOT EXISTS idx_posts_user ON posts (user_id);
 CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages (conversation_id, created_at);
@@ -289,6 +387,40 @@ function schedulePersist() {
   if (typeof persistTimer.unref === 'function') persistTimer.unref();
 }
 
+// Adds columns introduced after the first release without touching existing rows.
+const COLUMNS = [
+  ['users', 'can_call', "TEXT NOT NULL DEFAULT 'friends'"],
+  ['users', 'can_message', "TEXT NOT NULL DEFAULT 'friends'"],
+  ['users', 'is_bot', 'INTEGER NOT NULL DEFAULT 0'],
+  ['users', 'banned_until', 'TEXT'],
+  ['users', 'ban_reason', "TEXT DEFAULT ''"],
+  ['users', 'banned_by', 'INTEGER'],
+  ['users', 'banned_at', 'TEXT'],
+  ['users', 'jumpscare_at', 'TEXT'],
+  ['users', 'last_login_reward_at', 'TEXT'],
+  ['users', 'last_activity_reward_at', 'TEXT'],
+  ['messages', 'reply_to_id', 'INTEGER'],
+  ['messages', 'edited_at', 'TEXT'],
+  ['messages', 'deleted_at', 'TEXT'],
+  ['live_streams', 'video_url', 'TEXT'],
+  ['live_streams', 'mic_on', 'INTEGER NOT NULL DEFAULT 1'],
+  ['live_streams', 'guest_invites', 'INTEGER NOT NULL DEFAULT 1'],
+  ['live_gifts', 'gift_id', 'TEXT'],
+  ['posts', 'visibility', "TEXT DEFAULT 'public'"],
+  ['calls', 'session_id', 'INTEGER'],
+];
+
+function migrate() {
+  for (const [table, column, ddl] of COLUMNS) {
+    const cols = all(`PRAGMA table_info(${table})`);
+    if (!cols.length) continue;
+    if (!cols.some((c) => c.name === column)) {
+      db.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+      console.log(`[db] migrated ${table}.${column}`);
+    }
+  }
+}
+
 export async function initDb() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -297,6 +429,7 @@ export async function initDb() {
   db = fs.existsSync(DB_FILE) ? new SQL.Database(fs.readFileSync(DB_FILE)) : new SQL.Database();
   db.run('PRAGMA foreign_keys = ON;');
   db.exec(SCHEMA);
+  migrate();
 
   const row = get('SELECT COUNT(*) AS n FROM users');
   if (!row || Number(row.n) === 0) {
