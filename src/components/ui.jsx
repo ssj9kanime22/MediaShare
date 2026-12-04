@@ -295,6 +295,7 @@ export function ToastProvider({ children }) {
 
   const value = {
     toast: push,
+    push,
     success: (message) => push(message, 'success'),
     error: (message) => push(message, 'error'),
   };
