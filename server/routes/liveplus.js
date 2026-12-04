@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { all, get, run } from '../db.js';
 import { requireAuth } from '../auth.js';
 import { getUserById, isCeo, notify, clampInt } from '../helpers.js';
-import { botTick, demoBurst, grantPromo, ensureBotUsers } from '../liveBots.js';
+import { botTick, demoBurst, grantPromo } from '../liveBots.js';
 
 /**
  * Live extensions: demo/showcase mode, promotional discovery, TikTok-style guest
@@ -14,8 +14,6 @@ import { botTick, demoBurst, grantPromo, ensureBotUsers } from '../liveBots.js';
  */
 
 const router = Router();
-
-ensureBotUsers();
 
 function loadStream(id) {
   return get('SELECT * FROM live_streams WHERE id = ?', [clampInt(id, 1, Number.MAX_SAFE_INTEGER, 1)]);
