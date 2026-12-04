@@ -57,7 +57,12 @@ export default function Calls() {
   useEffect(() => {
     poll();
     loadHistory();
-    const timer = window.setInterval(poll, 2000);
+    const timer = window.setInterval(() => {
+      // Skip background tabs entirely: a hidden tab polling every 2s was the main
+      // source of the proxy's 429 rate limiting.
+      if (document.visibilityState !== 'visible') return;
+      poll();
+    }, 6000);
     return () => window.clearInterval(timer);
   }, [poll, loadHistory]);
 
