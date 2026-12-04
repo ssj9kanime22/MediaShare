@@ -8,6 +8,7 @@ import contentRouter from './routes/content.js';
 import socialRouter from './routes/social.js';
 import economyRouter from './routes/economy.js';
 import mediaRouter from './routes/media.js';
+import editorRouter from './routes/editor.js';
 import rewardsRouter from './routes/rewards.js';
 import adminRouter from './routes/admin.js';
 import { getUserById, banPayload } from './helpers.js';
@@ -34,6 +35,7 @@ app.use('/api', contentRouter);
 app.use('/api', socialRouter);
 app.use('/api', economyRouter);
 app.use('/api', mediaRouter);
+app.use('/api', editorRouter);
 app.use('/api', rewardsRouter);
 app.use('/api', adminRouter);
 
