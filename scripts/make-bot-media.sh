@@ -26,7 +26,7 @@ for entry in "${themes[@]}"; do
   IFS='|' read -r n c0 c1 secs root title <<<"$entry"
 
   for shape in wide tall; do
-    if [ "$shape" = wide ]; then SIZE=1280x720; else SIZE=720x1280; fi
+    if [ "$shape" = wide ]; then SIZE=1280x720; W=1280; H=720; else SIZE=720x1280; W=720; H=1280; fi
     OUTFILE="$OUT/bot-${n}-${shape}.mp4"
 
     VF="drawbox=x=0:y=0:w=iw:h=ih:color=${c0}@0.35:t=fill,drawbox=x='(iw/6)+mod(t*140\,iw/2)':y='(ih/4)+mod(t*90\,ih/3)':w='iw/5':h='ih/6':color=${c1}@0.55:t=fill,drawbox=x='(iw/2)-mod(t*110\,iw/2)':y='(ih/2)+mod(t*60\,ih/4)':w='iw/7':h='ih/9':color=white@0.18:t=fill,vignette=PI/5"
@@ -36,7 +36,7 @@ for entry in "${themes[@]}"; do
     fi
 
     ffmpeg -hide_banner -loglevel error -y \
-      -f lavfi -i "gradients=s=${SIZE}:c0=${c0}:c1=${c1}:x0=0:y0=0:x1=iw:y1=ih:d=${secs}:speed=0.08" \
+      -f lavfi -i "gradients=s=${SIZE}:c0=${c0}:c1=${c1}:x0=0:y0=0:x1=${W}:y1=${H}:d=${secs}:speed=0.08" \
       -f lavfi -i "aevalsrc=0.18*sin(2*PI*${root}*t)+0.10*sin(2*PI*$((root * 3 / 2))*t)+0.06*sin(2*PI*$((root * 2))*t):d=${secs}:s=44100" \
       -vf "$VF" -af "afade=t=in:st=0:d=1.2,afade=t=out:st=$((secs - 1)):d=1,volume=0.9" \
       -c:v libx264 -preset veryfast -crf 31 -pix_fmt yuv420p -r 24 \
