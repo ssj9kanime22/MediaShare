@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CalendarDays, Link2, MapPin, MessageSquare, ShieldCheck, UserMinus, UserPlus, Users } from 'lucide-react';
-import { api } from '../lib/api.js';
+import { CalendarDays, Link2, MapPin, MessageSquare, ShieldCheck, UserMinus, UserPlus, Users } from 'lucide-react';import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { useFetch } from '../lib/useApi.js';
 import { formatCount } from '../lib/format.js';
@@ -28,11 +27,30 @@ export default function Profile() {
   const posts = useFetch(`/posts?username=${encodeURIComponent(username)}&limit=30`);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState('all');
+  const [followBusy, setFollowBusy] = useState(false);
+  const [following, setFollowing] = useState(null);
 
   const person = profile.data?.user;
   const stats = profile.data?.stats;
   const friendState = profile.data?.friendState;
   const isSelf = profile.data?.isSelf;
+  const isFollowing = following ?? profile.data?.followState === 'following';
+
+  async function toggleFollow() {
+    setFollowBusy(true);
+    try {
+      const res = isFollowing
+        ? await api(`/follow/${person.id}`, { method: 'DELETE' })
+        : await api(`/follow/${person.id}`, { method: 'POST' });
+      setFollowing(Boolean(res.following));
+      toast.success(res.following ? `Following ${person.displayName}` : `Unfollowed ${person.displayName}`);
+      profile.reload();
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setFollowBusy(false);
+    }
+  }
 
   const feed = useMemo(() => {
     const all = posts.data?.posts || [];
@@ -115,6 +133,10 @@ export default function Profile() {
                 </Button>
               ) : (
                 <>
+                  <Button variant={isFollowing ? 'secondary' : 'primary'} onClick={toggleFollow} disabled={followBusy}>
+                    {followBusy ? <Spinner /> : isFollowing ? <UserMinus size={14} /> : <UserPlus size={14} />}
+                    {isFollowing ? 'Following' : 'Follow'}
+                  </Button>
                   <Button variant="secondary" onClick={() => navigate(`/inbox?user=${person.id}`)}>
                     <MessageSquare size={14} /> Message
                   </Button>
@@ -160,11 +182,27 @@ export default function Profile() {
         </div>
       </Card>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <StatCard icon={Users} label="Posts" value={formatCount(stats?.posts ?? 0)} />
-        <StatCard icon={UserPlus} label="Friends" value={formatCount(stats?.friends ?? 0)} />
+        <StatCard icon={UserPlus} label="Followers" value={formatCount(stats?.followers ?? 0)} />
+        <StatCard icon={UserPlus} label="Following" value={formatCount(stats?.following ?? 0)} />
         <StatCard icon={MessageSquare} label="Likes" value={formatCount(stats?.likes ?? 0)} />
         <StatCard icon={CalendarDays} label="Views" value={formatCount(stats?.views ?? 0)} />
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <Link
+          to={`/profile/${person.username}/followers`}
+          className="rounded-lg bg-slate-50 px-3 py-1.5 text-[12px] font-semibold text-slate-700 transition hover:bg-brand-50 hover:text-brand-700"
+        >
+          {formatCount(stats?.followers ?? 0)} followers
+        </Link>
+        <Link
+          to={`/profile/${person.username}/following`}
+          className="rounded-lg bg-slate-50 px-3 py-1.5 text-[12px] font-semibold text-slate-700 transition hover:bg-brand-50 hover:text-brand-700"
+        >
+          {formatCount(stats?.following ?? 0)} following
+        </Link>
       </div>
 
       <div className="flex items-center justify-between gap-2">

@@ -16,6 +16,8 @@ import Events from './pages/Events.jsx';
 import Settings from './pages/Settings.jsx';
 import Profile from './pages/Profile.jsx';
 import Admin from './pages/Admin.jsx';
+import Connections from './pages/Connections.jsx';
+import Editor from './pages/Editor.jsx';
 
 function Splash() {
   return (
@@ -66,6 +68,10 @@ export default function App() {
       <Route path="/events" element={<RequireAuth><Events /></RequireAuth>} />
       <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
       <Route path="/profile/:username" element={<RequireAuth><Profile /></RequireAuth>} />
+      <Route path="/profile/:username/followers" element={<RequireAuth><Connections /></RequireAuth>} />
+      <Route path="/profile/:username/following" element={<RequireAuth><Connections /></RequireAuth>} />
+      <Route path="/editor" element={<RequireAuth><Editor /></RequireAuth>} />
+      <Route path="/editor/:projectId" element={<RequireAuth><Editor /></RequireAuth>} />
       <Route path="/admin" element={<RequireAuth><Admin /></RequireAuth>} />
       <Route path="*" element={<Navigate to={user ? '/' : '/login'} replace />} />
     </Routes>
