@@ -192,7 +192,10 @@ function LiveRoom({ streamId }) {
 
   useEffect(() => {
     load();
-    const timer = window.setInterval(load, 3000);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      load();
+    }, 8000);
     api(`/live/${streamId}/join`, { method: 'POST' }).catch(() => {});
     return () => {
       window.clearInterval(timer);
