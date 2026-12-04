@@ -397,6 +397,7 @@ const COLUMNS = [
   ['users', 'banned_by', 'INTEGER'],
   ['users', 'banned_at', 'TEXT'],
   ['users', 'jumpscare_at', 'TEXT'],
+  ['users', 'last_seen_at', 'TEXT'],
   ['users', 'last_login_reward_at', 'TEXT'],
   ['users', 'last_activity_reward_at', 'TEXT'],
   ['messages', 'reply_to_id', 'INTEGER'],
