@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -85,6 +85,7 @@ function probeDuration(src) {
 export default function Editor() {
   const toast = useToast();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [clips, setClips] = useState([]);
   const [past, setPast] = useState([]);
   const [future, setFuture] = useState([]);
@@ -107,6 +108,7 @@ export default function Editor() {
   const previewRef = useRef(null);
   const renderRef = useRef(null);
   const audioGraph = useRef(null);
+  const seeded = useRef(false);
 
   const selected = useMemo(() => clips.find((clip) => clip.id === selectedId) || null, [clips, selectedId]);
   const activeClip = clips[activeIndex] || clips[0] || null;
@@ -116,6 +118,20 @@ export default function Editor() {
     api('/library').then((res) => setUploads((res.uploads || []).filter((p) => p.mediaType === 'video' && p.mediaUrl))).catch(() => setUploads([]));
     api('/editor/projects').then((res) => setProjects(res.projects || [])).catch(() => setProjects([]));
   }, []);
+
+  // Deep link from the composer / watch page: /editor?media=<url>&title=<caption>.
+  // This is what makes "Edit Video" after an upload or recording land in the editor
+  // with the clip already on the timeline.
+  useEffect(() => {
+    if (seeded.current) return;
+    const media = params.get('media');
+    if (!media) return;
+    seeded.current = true;
+    const title = params.get('title') || '';
+    if (title) setName(title);
+    addClip({ id: `link-${Date.now()}`, mediaUrl: media, content: title || 'Imported clip' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params]);
 
   const commit = useCallback((next) => {
     setClips((current) => {
