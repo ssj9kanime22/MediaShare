@@ -1,41 +1,82 @@
-import { useCallback, useEffect, useState } from 'react';
-import { api } from './api.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api, peekCache } from './api.js';
 
+/**
+ * Fetch a GET path with instant cached paint and stale-while-revalidate.
+ *
+ * `deps` is serialised, so passing an inline array/object no longer re-runs the
+ * effect on every render (that was the source of the repeated-request storms).
+ */
 export function useFetch(path, deps = []) {
-  const [state, setState] = useState({ data: null, loading: Boolean(path), error: null });
+  const depsKey = JSON.stringify(deps);
+  const cached = path ? peekCache(path) : null;
 
-  const reload = useCallback(async () => {
-    if (!path) return;
-    setState((prev) => ({ ...prev, loading: true, error: null }));
-    try {
-      const data = await api(path);
-      setState({ data, loading: false, error: null });
-    } catch (error) {
-      setState({ data: null, loading: false, error: error.message });
-    }
-  }, [path]);
+  const [state, setState] = useState(() => ({
+    data: cached ?? null,
+    loading: Boolean(path) && !cached,
+    error: null,
+  }));
+
+  const pathRef = useRef(path);
+  pathRef.current = path;
+  const alive = useRef(true);
 
   useEffect(() => {
-    let cancelled = false;
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!path) {
       setState({ data: null, loading: false, error: null });
-      return () => {
-        cancelled = true;
-      };
+      return undefined;
     }
-    setState((prev) => ({ ...prev, loading: true, error: null }));
+    const seeded = peekCache(path);
+    setState((prev) => ({
+      data: seeded ?? prev.data,
+      loading: !seeded && !prev.data,
+      error: null,
+    }));
+
+    let cancelled = false;
     api(path)
       .then((data) => {
-        if (!cancelled) setState({ data, loading: false, error: null });
+        if (!cancelled && alive.current) setState({ data, loading: false, error: null });
       })
       .catch((error) => {
-        if (!cancelled) setState({ data: null, loading: false, error: error.message });
+        if (!cancelled && alive.current) {
+          setState((prev) => ({
+            // Keep whatever we already show rather than blanking the page.
+            data: prev.data,
+            loading: false,
+            error: error?.message || 'Could not load this page.',
+          }));
+        }
       });
+
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, ...deps]);
+  }, [path, depsKey]);
+
+  const reload = useCallback(async () => {
+    const target = pathRef.current;
+    if (!target) return null;
+    setState((prev) => ({ ...prev, loading: !prev.data, error: null }));
+    try {
+      const data = await api(target, { cache: false });
+      if (alive.current) setState({ data, loading: false, error: null });
+      return data;
+    } catch (error) {
+      if (alive.current) {
+        setState((prev) => ({ ...prev, loading: false, error: error?.message || 'Could not refresh.' }));
+      }
+      return null;
+    }
+  }, []);
 
   return {
     ...state,
